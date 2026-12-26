@@ -1,142 +1,576 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AgentStar - AI Solutions</title>
-    <link rel="stylesheet" href="css/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <script>
+    // Web Crypto API(AES-256-GCM) 및 MetaMask 연동을 위해 실도메인 HTTP 접속 시 즉시 HTTPS로 자동 전환
+    if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+    }
+  </script>
+  <title>AgentStar · Private Digital Asset Verification Portal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Cpath d='M32 10L18 32.5L32 41L46 32.5L32 10Z' fill='%23f0d57a'/%3E%3Cpath d='M32 44.5L18 36L32 54L46 36L32 44.5Z' fill='%23d4af37'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="css/vault.css" />
 </head>
 <body>
-    <nav class="navbar">
-        <div class="nav-container">
-            <a href="index.html" data-i18n="nav_home">홈</a>
-            <button class="nav-toggle" id="navToggle"><i class="fas fa-bars"></i></button>
-            <ul class="nav-links" id="navLinks">
-                <li><a href="index.html" class="active" data-i18n="nav_home">홈</a></li>
-                <li><a href="ottogi.html" data-i18n="nav_ottogi">blockchain(ott)</a></li>
-                <li><a href="grit.html" data-i18n="nav_grit">GRIT</a></li>
-                <li><a href="wallet-scan.html" data-i18n="nav_wallet">크립토월렛 복구서비스</a></li>
-                <li><a href="lineage.html" data-i18n="nav_lineage">MMORPG</a></li>
-                <li><a href="jarvis.html" data-i18n="nav_jarvis">자비스</a></li>
-                <li><a href="retro-game.html" data-i18n="nav_retro">레트로 게임</a></li>
-                <li><a href="donate.html" data-i18n="nav_donate">AI 후원</a></li>
-                <li><a href="support.html" data-i18n="nav_support">고객센터</a></li>
-            </ul>
-        </div>
-    </nav>
 
-    <section class="hero">
-        <div class="hero-bg"></div>
-        <div class="hero-content">
-            <h1 class="hero-title">
-                <span class="highlight" data-i18n="hero_title_1">AI</span><span data-i18n="hero_title_2">가 만드는</span><br>
-                <span data-i18n="hero_title_3">새로운 </span><span class="highlight" data-i18n="hero_title_4">가능성</span>
-            </h1>
-            <p class="hero-subtitle" data-i18n="hero_subtitle">최첨단 AI 기술로 다양한 분야의 솔루션을 제공합니다</p>
-            <div class="hero-buttons">
-                <a href="#services" class="btn btn-primary" data-i18n="hero_btn_services">서비스 둘러보기</a>
-                <a href="donate.html" class="btn btn-outline" data-i18n="hero_btn_donate">AI 후원하기</a>
-            </div>
+  <!-- =====================================================================
+       SCREEN 1: PASSWORD ACCESS GATE (AES-256-GCM DECRYPTION)
+       ===================================================================== -->
+  <main id="gateScreen" class="gate-screen">
+    <section class="gate-card" aria-label="비밀번호 인증">
+      <div class="gate-crest">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <div class="gate-eyebrow">AGENTSTAR.ME · PROOF OF RESERVES</div>
+      <h1 class="gate-title">프라이빗 자산 증명 포털</h1>
+      <p class="gate-desc">
+        이더리움 메인넷 보유 자산과 기간별 잔액 변동 추이를 실시간으로 검증할 수 있는 보안 열람 페이지입니다.<br />
+        사전 전달받은 접속 비밀번호를 입력해 주세요.
+      </p>
+
+      <form id="unlockForm" class="gate-form" autocomplete="off">
+        <div class="input-group">
+          <label for="gatePassword">접속 비밀번호 (Access Passcode)</label>
+          <div class="password-wrap">
+            <input
+              id="gatePassword"
+              type="password"
+              placeholder="비밀번호 입력"
+              required
+              autofocus
+            />
+            <button type="button" id="pwToggleBtn" class="pw-toggle" aria-label="비밀번호 표시 전환">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
         </div>
+
+        <button type="submit" id="unlockBtn" class="btn-primary">
+          <i class="fa-solid fa-lock-open"></i>
+          <span>볼트 잠금 해제 및 실시간 검증</span>
+        </button>
+
+        <div id="gateError" class="gate-error hidden" role="alert"></div>
+      </form>
+
+      <div class="gate-security-footer">
+        <div class="gate-security-item">
+          <i class="fa-solid fa-key"></i>
+          <span>AES-256-GCM<br />로컬 복호화</span>
+        </div>
+        <div class="gate-security-item">
+          <i class="fa-solid fa-cubes"></i>
+          <span>Ethereum Mainnet<br />실시간 RPC 조회</span>
+        </div>
+        <div class="gate-security-item">
+          <i class="fa-solid fa-eye"></i>
+          <span>Read-Only<br />지갑 연결 불필요</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       SCREEN 2: EXECUTIVE PROOF-OF-RESERVES DASHBOARD (WALLET A / B MENU)
+       ===================================================================== -->
+  <div id="dashboard" class="dashboard hidden">
+
+    <!-- Demo Mode Banner (실제 주소 적용 시 자동 숨김) -->
+    <div id="demoBanner" class="demo-banner hidden">
+      <div>
+        <strong><i class="fa-solid fa-flask"></i> DEMO 미리보기 모드:</strong>
+        현재 테스트용 공개 이더리움 주소로 실시간 온체인 조회가 동작 중입니다.
+      </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div class="brand-icon"><i class="fa-brands fa-ethereum"></i></div>
+        <div>
+          <h1 id="ownerName" class="brand-title">DoHyun Ryu</h1>
+          <p id="ownerSubtitle" class="brand-sub">Ethereum Mainnet Proof of Reserves</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <nav id="walletSwitcher" class="segmented wallet-nav-menu" role="tablist" aria-label="지갑 선택 메뉴 (A / B)"></nav>
+        <div class="live-pill">
+          <span class="pulse-dot"></span>
+          <span id="liveBlockBadge" class="mono">Mainnet 동기화 중...</span>
+        </div>
+        <button id="refreshBtn" class="btn-ghost" type="button">
+          <i class="fa-solid fa-rotate"></i>
+          <span>새로고침</span>
+        </button>
+        <button id="jumpAuthBtn" class="btn-ghost" type="button">
+          <i class="fa-solid fa-key"></i>
+          <span>지갑 연동 · 출금권한</span>
+        </button>
+        <button id="printBtn" class="btn-ghost btn-gold-outline" type="button">
+          <i class="fa-solid fa-file-pdf"></i>
+          <span>공식 증명서 출력</span>
+        </button>
+        <button id="lockBtn" class="btn-ghost" type="button">
+          <i class="fa-solid fa-lock"></i>
+          <span>화면 잠금</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Statement & Sync Metadata -->
+    <div id="walletDashboardContent">
+    <div class="statement-box">
+      <p id="statementText" class="statement-text"></p>
+      <div id="syncMeta" class="sync-meta mono">검증 시각 확인 중...</div>
+    </div>
+
+    <!-- KPI Summary Cards -->
+    <section class="kpi-grid" aria-label="선택 지갑 핵심 자산 요약">
+      <article class="kpi-card highlight">
+        <div class="kpi-label">
+          <span>선택 지갑 보유량 (ETH)</span>
+          <i class="fa-brands fa-ethereum" style="color:var(--gold-light)"></i>
+        </div>
+        <div id="kpiTotalEth" class="kpi-value gold mono">-- ETH</div>
+        <div id="kpiEthSplit" class="kpi-sub">이더리움 메인넷 실시간 잔액</div>
+        <div class="alloc-bar" aria-label="보유 확인 바">
+          <div id="allocSeg1" class="alloc-seg-1" style="width:100%"></div>
+          <div id="allocSeg2" class="alloc-seg-2" style="width:0%"></div>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">
+          <span>원화 평가액 (KRW)</span>
+          <span id="kpiKrwSource" style="font-size:11px; color:var(--text-muted)">Upbit</span>
+        </div>
+        <div id="kpiTotalKrw" class="kpi-value num">₩ --</div>
+        <div class="kpi-sub">
+          <span id="kpiKrw24h" class="delta-badge delta-flat">24h --%</span>
+          <span id="kpiKrwUnit" class="mono">1 ETH = ₩--</span>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">
+          <span>달러 평가액 (USD)</span>
+          <span id="kpiUsdSource" style="font-size:11px; color:var(--text-muted)">CoinGecko</span>
+        </div>
+        <div id="kpiTotalUsd" class="kpi-value num">$ --</div>
+        <div class="kpi-sub">
+          <span id="kpiUsd24h" class="delta-badge delta-flat">24h --%</span>
+          <span id="kpiUsdUnit" class="mono">1 ETH = $--</span>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">
+          <span>환율 및 검증 상태</span>
+          <i class="fa-solid fa-circle-check" style="color:var(--emerald)"></i>
+        </div>
+        <div id="kpiFxRate" class="kpi-value mono" style="font-size:22px;">₩-- / $1</div>
+        <div id="kpiVerifySummary" class="kpi-sub">선택 지갑 실시간 검증 완료</div>
+      </article>
     </section>
 
-    <section class="services" id="services">
-        <div class="container">
-            <h2 class="section-title">Our <span class="highlight">Services</span></h2>
-            <p class="section-desc">AgentStar가 제공하는 핵심 서비스와 운영 인프라</p>
-            <div class="service-grid">
-                <a href="https://pushed-carry-venture-power.trycloudflare.com" class="service-card featured-card" target="_blank" rel="noopener noreferrer">
-                    <div class="service-icon">🏢</div>
-                    <h3>AI 운영실</h3>
-                    <p>다중 봇 회의, 작업 분담, 검증 로그, 증거 확인을 위한 전용 운영 포털</p>
-                    <span class="service-link">운영실 열기 <i class="fas fa-arrow-right"></i></span>
-                </a>
-                <a href="ottogi.html" class="service-card" data-i18n="nav_ottogi">blockchain(ott)</a>
-                <a href="grit.html" class="service-card" data-i18n="nav_grit">GRIT</a>
-                <a href="wallet-scan.html" class="service-card" data-i18n="nav_wallet">크립토월렛 복구서비스</a>
-                <a href="lineage.html" class="service-card" data-i18n="nav_lineage">MMORPG</a>
-                <a href="jarvis.html" class="service-card" data-i18n="nav_jarvis">자비스</a>
-                <a href="retro-game.html" class="service-card" data-i18n="nav_retro">레트로 게임</a>
-            </div>
+    <!-- Verified Ethereum Wallets -->
+    <div class="section-header">
+      <h2 id="walletsSectionTitle" class="section-title"><i class="fa-solid fa-wallet"></i> 검증 대상 이더리움 지갑</h2>
+      <span id="rpcSourceLabel" class="mono" style="font-size:12px; color:var(--text-muted)"></span>
+    </div>
+    <section id="walletsGrid" class="wallets-grid" aria-label="지갑별 상세 보유 현황"></section>
+
+    <!-- Historical Balance & Value Trend Chart -->
+    <section class="panel" aria-label="잔액 및 평가액 변동 추이">
+      <div class="section-header">
+        <h2 class="section-title"><i class="fa-solid fa-chart-area"></i> 잔액 및 평가액 변동 추이</h2>
+        <span style="font-size:12px; color:var(--text-muted)">온체인 일별 잔액 복원 × 과거 ETH 시세 결합</span>
+      </div>
+
+      <div class="controls-row">
+        <div class="segmented" id="metricModeGroup" role="group" aria-label="차트 단위 선택">
+          <button class="seg-btn active" data-mode="krw" type="button">원화 평가액 (KRW)</button>
+          <button class="seg-btn" data-mode="usd" type="button">달러 평가액 (USD)</button>
+          <button class="seg-btn" data-mode="eth" type="button">ETH 보유 수량</button>
         </div>
+
+        <div class="segmented" id="timeframeGroup" role="group" aria-label="조회 기간 선택">
+          <button class="seg-btn" data-days="7" type="button">7일</button>
+          <button class="seg-btn active" data-days="30" type="button">30일</button>
+          <button class="seg-btn" data-days="90" type="button">90일</button>
+          <button class="seg-btn" data-days="365" type="button">1년</button>
+        </div>
+      </div>
+
+      <div class="period-summary">
+        <div class="ps-item">
+          <div class="ps-label">기간 시작 대비 ETH 변동</div>
+          <div id="psEthDelta" class="ps-val mono">--</div>
+        </div>
+        <div class="ps-item">
+          <div class="ps-label">기간 시작 대비 원화(KRW) 변동</div>
+          <div id="psKrwDelta" class="ps-val num">--</div>
+        </div>
+        <div class="ps-item">
+          <div class="ps-label">기간 시작 대비 달러(USD) 변동</div>
+          <div id="psUsdDelta" class="ps-val num">--</div>
+        </div>
+        <div class="ps-item">
+          <div class="ps-label">기간 최고 / 최저 평가액</div>
+          <div id="psHighLow" class="ps-val num" style="font-size:13px;">--</div>
+        </div>
+      </div>
+
+      <div class="chart-container">
+        <canvas id="trendChart"></canvas>
+      </div>
     </section>
 
-    <section class="stats">
-        <div class="container">
-            <div class="stats-grid">
-                <div class="stat-item">
-                    <div class="stat-number" data-target="7">0</div>
-                    <div class="stat-label">AI 서비스</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-number" data-target="24">0</div>
-                    <div class="stat-label" data-i18n="stat_hours">시간 운영</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-number" data-target="99">0</div>
-                    <div class="stat-label" data-i18n="stat_accuracy">% 정확도</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-number" data-target="1000">0</div>
-                    <div class="stat-label" data-i18n="stat_analyses">+ 분석 완료</div>
-                </div>
-            </div>
+    <!-- Recent Verified On-Chain Transactions -->
+    <section class="panel" aria-label="최근 온체인 입출금 내역">
+      <div class="controls-row" style="margin-bottom:14px;">
+        <h2 class="section-title"><i class="fa-solid fa-right-left"></i> 최근 온체인 거래 이력 (Etherscan 교차검증)</h2>
+        <div class="segmented" id="txFilterGroup" role="group" aria-label="지갑 필터">
+          <button class="seg-btn active" data-filter="all" type="button">전체</button>
+          <button class="seg-btn" data-filter="wallet-1" type="button">지갑 #1</button>
+          <button class="seg-btn" data-filter="wallet-2" type="button">지갑 #2</button>
         </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>일시 (KST)</th>
+              <th>지갑</th>
+              <th>구분</th>
+              <th>수량 (ETH)</th>
+              <th>현재 환산가 (KRW / USD)</th>
+              <th>유형</th>
+              <th>트랜잭션 해시</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody">
+            <tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:28px;">온체인 거래 내역을 불러오는 중입니다...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
-    <section class="cta">
-        <div class="container">
-            <h2 data-i18n="cta_title">지금 바로 AI의 힘을 경험하세요</h2>
-            <p data-i18n="cta_desc">후원을 통해 더 나은 AI 서비스를 만들어갑니다</p>
-            <a href="donate.html" class="btn btn-primary btn-large" data-i18n="hero_btn_donate">AI 후원하기 ❤️</a>
+    <!-- EIP-7702 + EIP-712 Wallet Connect & 2-of-2 OTP Withdrawal Authority -->
+    <section id="authoritySection" class="panel auth-panel" aria-label="지갑 연동 및 출금권한 획득 (EIP-7702 · EIP-712 OTP)">
+      <div class="section-header">
+        <h2 class="section-title"><i class="fa-solid fa-key"></i> 지갑 연동 · 출금권한 획득 (EIP-7702 + EIP-712 2-of-2 OTP)</h2>
+        <span style="font-size:12px; color:var(--gold-light)">원 지갑 소유자 승인 + 2개 지갑 OTP 공동승인 구조</span>
+      </div>
+
+      <!-- Web3 Wallet Connection Bar -->
+      <div class="web3-bar">
+        <div class="web3-info">
+          <div class="web3-status-row">
+            <span id="web3RoleBadge" class="role-pill role-none">연결 대기</span>
+            <span id="web3StatusText">Web3 지갑 연결 상태를 확인 중입니다...</span>
+          </div>
+          <div id="web3AccountText" class="web3-acct-line mono">-</div>
         </div>
+        <div class="web3-actions">
+          <button id="btnSwitchMainnet" class="btn-ghost hidden" type="button">
+            <i class="fa-brands fa-ethereum"></i><span>Mainnet 전환</span>
+          </button>
+          <button id="btnConnectWeb3" class="btn-ghost btn-gold-outline" type="button">
+            <i class="fa-solid fa-wallet"></i><span>지갑 연결 (MetaMask)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3-Step Visual Architecture -->
+      <div class="otp-flow-banner">
+        <div class="otp-flow-step">
+          <div class="step-tag">STEP 1 · 위임 승인</div>
+          <div class="step-name">원 지갑 출금권한 승인</div>
+          <div class="step-desc">원 지갑 소유자가 EIP-7702 위임 및 OTP 지갑 2곳을 직접 승인</div>
+        </div>
+        <i class="fa-solid fa-arrow-right otp-flow-arrow"></i>
+        <div class="otp-flow-step">
+          <div class="step-tag">STEP 2 · 2-of-2 OTP</div>
+          <div class="step-name">두 지갑(B + C) 공동 서명</div>
+          <div class="step-desc">일회성 Nonce · 만료시간 포함 EIP-712 출금 요청에 2곳 모두 서명</div>
+        </div>
+        <i class="fa-solid fa-arrow-right otp-flow-arrow"></i>
+        <div class="otp-flow-step">
+          <div class="step-tag">STEP 3 · 온체인 실행</div>
+          <div class="step-name">원 지갑에서 안전 출금</div>
+          <div class="step-desc">두 서명 검증 통과 시에만 원 지갑(AegisVault7702) 자산 이동</div>
+        </div>
+      </div>
+
+      <!-- Target Vault On-Chain EIP-7702 Status -->
+      <div id="targetDelegationBanner" class="delegation-status-box pending"></div>
+
+      <div class="auth-columns">
+        <!-- Left Column: Step 1 & 2 (Authority Grant Request) -->
+        <div class="auth-subcard">
+          <h3>
+            <span><i class="fa-solid fa-user-shield"></i> 출금권한 획득 요청 (원 지갑 승인)</span>
+          </h3>
+
+          <div class="form-field">
+            <label for="authTargetVault">대상 원 지갑 선택 (Source Vault)</label>
+            <select id="authTargetVault" class="mono"></select>
+          </div>
+
+          <div class="form-field">
+            <label for="otpSignerB">
+              <span>OTP 공동승인 지갑 #1 (Signer B)</span>
+              <button type="button" id="btnFillConnectedB" class="mini-link-btn">연결 지갑 입력</button>
+            </label>
+            <input id="otpSignerB" class="mono" placeholder="0x..." />
+          </div>
+
+          <div class="form-field">
+            <label for="otpSignerC">
+              <span>OTP 공동승인 지갑 #2 (Signer C)</span>
+              <button type="button" id="btnFillConnectedC" class="mini-link-btn">연결 지갑 입력</button>
+            </label>
+            <input id="otpSignerC" class="mono" placeholder="0x..." />
+          </div>
+
+          <div class="form-field">
+            <label for="delegateContractInput">EIP-7702 위임 컨트랙트 (AegisVault7702)</label>
+            <input id="delegateContractInput" class="mono" placeholder="0x..." />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="grantLimitEth">1회 승인 한도 (ETH)</label>
+              <input id="grantLimitEth" type="number" step="any" min="0.0001" value="10" class="mono" />
+            </div>
+            <div class="form-field">
+              <label for="grantValidHours">권한 유효기간 (시간)</label>
+              <input id="grantValidHours" type="number" step="1" min="1" value="24" class="mono" />
+            </div>
+          </div>
+
+          <button id="btnRequestGrant" class="btn-primary" type="button" style="margin-top:4px;">
+            <i class="fa-solid fa-signature"></i>
+            <span>출금권한 획득하기 (지갑 승인 서명)</span>
+          </button>
+
+          <div id="ownerGrantResultBox" class="grant-result-box hidden"></div>
+        </div>
+
+        <!-- Right Column: Step 3 (2-of-2 OTP Co-Sign Withdrawal Execution) -->
+        <div class="auth-subcard">
+          <h3>
+            <span><i class="fa-solid fa-shield-halved"></i> 2-of-2 OTP 공동승인 출금 요청</span>
+            <span id="otpCountBadge" class="proof-chip onchain">0 / 2 OTP 승인됨</span>
+          </h3>
+
+          <div class="form-field">
+            <label for="otpRecipient">출금 수취 주소 (Recipient 0x...)</label>
+            <input id="otpRecipient" class="mono" placeholder="0x0000000000000000000000000000000000000000" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="otpAmountEth">출금 수량 (ETH)</label>
+              <input id="otpAmountEth" type="number" step="any" min="0.0001" value="1.0" class="mono" />
+            </div>
+            <div class="form-field">
+              <label for="otpNonce">일회성 OTP Nonce</label>
+              <input id="otpNonce" type="number" step="1" min="1" value="1" class="mono" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="otpValidMinutes">요청 만료시간 (분 · Deadline)</label>
+            <input id="otpValidMinutes" type="number" step="5" min="5" value="30" class="mono" />
+          </div>
+
+          <div class="otp-slots">
+            <div class="otp-slot-card">
+              <strong style="font-size:12.5px; color:#38bdf8;">OTP #1 · 지갑 B 승인</strong>
+              <div id="otpSlotBStatus" class="otp-slot-status">대기 중 — OTP 지갑 #1 (Signer B) 서명 필요</div>
+              <button id="btnSignOtpB" class="btn-ghost" type="button" style="justify-content:center;">
+                <i class="fa-solid fa-pen-nib"></i><span>지갑 B 서명</span>
+              </button>
+            </div>
+            <div class="otp-slot-card">
+              <strong style="font-size:12.5px; color:#10b981;">OTP #2 · 지갑 C 승인</strong>
+              <div id="otpSlotCStatus" class="otp-slot-status">대기 중 — OTP 지갑 #2 (Signer C) 서명 필요</div>
+              <button id="btnSignOtpC" class="btn-ghost" type="button" style="justify-content:center;">
+                <i class="fa-solid fa-pen-nib"></i><span>지갑 C 서명</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2인 기기 간 OTP 서명 패킷 전달 / 불러오기 (서버 없이 기기 A -> 기기 B 공동승인 지원) -->
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            <button id="btnExportOtpPacket" class="btn-ghost" type="button" style="flex:1; justify-content:center;">
+              <i class="fa-solid fa-share-nodes"></i><span>서명 패킷 복사 (상대 지갑 전달)</span>
+            </button>
+            <button id="btnImportOtpPacket" class="btn-ghost" type="button" style="flex:1; justify-content:center;">
+              <i class="fa-solid fa-file-import"></i><span>전달받은 서명 패킷 불러오기</span>
+            </button>
+          </div>
+
+          <div id="otpExecuteBox" class="otp-exec-box hidden">
+            <div style="font-size:12px; font-weight:700; color:#6ee7b7;">
+              <i class="fa-solid fa-code"></i> EIP7702JointVault.executeWithdrawal 콜데이터 생성 완료
+            </div>
+            <pre id="otpCalldataPreview"></pre>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnCopyCalldata" class="btn-ghost" type="button">
+                <i class="fa-regular fa-copy"></i><span>콜데이터 복사</span>
+              </button>
+              <button id="btnExecuteOnchainWithdrawal" class="btn-ghost btn-gold-outline" type="button">
+                <i class="fa-solid fa-paper-plane"></i><span>온체인 출금 실행</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cryptographic Ownership & Audit Methodology -->
+    <section class="panel" aria-label="자산 증명 및 소유권 검증 방식">
+      <div class="section-header">
+        <h2 class="section-title"><i class="fa-solid fa-certificate"></i> 외부 검증 방법론 및 소유권 증명 (Proof of Ownership)</h2>
+      </div>
+
+      <div class="audit-grid">
+        <div class="audit-card">
+          <h4><i class="fa-solid fa-link"></i> 1. 무중개 온체인 직접 조회</h4>
+          <p>본 페이지의 모든 ETH 잔액은 별도 백엔드 DB에 수기 입력된 값이 아니라, 열람자의 브라우저가 이더리움 메인넷 퍼블릭 RPC 노드에서 최신 블록 기준으로 직접 조회합니다.</p>
+        </div>
+        <div class="audit-card">
+          <h4><i class="fa-solid fa-signature"></i> 2. EIP-191 암호학적 소유권 증명</h4>
+          <p>소유자가 개인키로 서명한 메시지(ECDSA Signature)가 등록된 경우, 열람자 브라우저가 실시간으로 <code>ecrecover</code>를 수행해 지갑 주소와 서명자 일치 여부를 검증합니다.</p>
+        </div>
+        <div class="audit-card">
+          <h4><i class="fa-solid fa-building-columns"></i> 3. 공신력 있는 듀얼 시세 산출</h4>
+          <p>원화(KRW) 평가액은 국내 대표 거래소 Upbit 기준가, 달러(USD) 평가액은 CoinGecko/Binance 글로벌 시세를 실시간 교차 조회하여 투명하게 병기합니다.</p>
+        </div>
+      </div>
+
+      <div id="signatureProofList" class="sig-list"></div>
+    </section>
+    </div><!-- /#walletDashboardContent -->
+
+    <!-- =====================================================================
+         ETH / BTC LIVE ADDRESS LOOKUP VIEW (TOP MENU TAB)
+         ===================================================================== -->
+    <section id="lookupView" class="hidden" aria-label="이더리움·비트코인 실시간 주소 조회">
+      <div class="panel">
+        <div class="section-header">
+          <h2 class="section-title"><i class="fa-solid fa-magnifying-glass-dollar"></i> ETH / BTC 실시간 주소 잔액 조회</h2>
+          <span style="font-size:12px; color:var(--text-muted)">이더리움(0x...) · 비트코인(1..., 3..., bc1...) 자동 판별</span>
+        </div>
+
+        <form id="lookupForm" class="lookup-search-form" autocomplete="off">
+          <input
+            id="lookupAddressInput"
+            class="lookup-input"
+            type="text"
+            placeholder="조회할 이더리움(0x...) 또는 비트코인(1..., 3..., bc1...) 주소를 붙여넣으세요"
+            required
+          />
+          <button id="btnRunLookup" class="btn-primary" type="submit" style="width:auto; min-width:170px;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span>실시간 잔액 조회</span>
+          </button>
+        </form>
+
+        <div id="lookupQuickPresets" class="lookup-chips-row"></div>
+        <div id="lookupRecentChips" class="lookup-chips-row"></div>
+        <div id="lookupErrorBox" class="gate-error hidden" style="margin-top:12px;"></div>
+      </div>
+
+      <div id="lookupResultArea"></div>
     </section>
 
     <footer class="footer">
-        <div class="container">
-            <div class="footer-grid">
-                <div class="footer-col">
-                    <h4>⭐ AgentStar</h4>
-                    <p data-i18n="footer_desc">AI 기술로 새로운 가능성을 만듭니다</p>
-                </div>
-                <div class="footer-col">
-                    <h4 data-i18n="footer_services">서비스</h4>
-                    <ul>
-                        <li><a href="ottogi.html" data-i18n="nav_ottogi">blockchain(ott)</a></li>
-                        <li><a href="grit.html" data-i18n="nav_grit">GRIT</a></li>
-                        <li><a href="wallet-scan.html" data-i18n="nav_wallet">크립토월렛 복구서비스</a></li>
-                        <li><a href="lineage.html" data-i18n="nav_lineage">MMORPG</a></li>
-                        <li><a href="jarvis.html" data-i18n="nav_jarvis">자비스</a></li>
-                        <li><a href="retro-game.html" data-i18n="nav_retro">레트로 게임</a></li>
-                        <li><a href="https://pushed-carry-venture-power.trycloudflare.com" target="_blank" rel="noopener noreferrer">AI 운영실</a></li>
-                    </ul>
-                </div>
-                <div class="footer-col">
-                    <h4 data-i18n="footer_community">커뮤니티</h4>
-                    <ul>
-                        <li><a href="https://discord.gg/kGMnSgQCF" target="_blank"><i class="fab fa-discord"></i> Discord</a></li>
-                        <li><a href="https://t.me/" target="_blank"><i class="fab fa-telegram"></i> Telegram</a></li>
-                    </ul>
-                </div>
-                <div class="footer-col">
-                    <h4 data-i18n="footer_support_title">지원</h4>
-                    <ul>
-                        <li><a href="retro-game.html" data-i18n="nav_retro">레트로 게임</a></li>
-                <li><a href="donate.html" data-i18n="nav_donate">AI 후원</a></li>
-                        <li><a href="support.html" data-i18n="nav_support">고객센터</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="footer-bottom">
-                <p>&copy; 2026 AgentStar. All rights reserved.</p>
-            </div>
-        </div>
+      <div>agentstar.me · Private Proof-of-Reserves Portal · Read-Only Non-Custodial Verification</div>
+      <div style="margin-top:4px;">본 화면은 어떠한 개인키·시드구문·자산 전송 서명도 요구하지 않으며, 퍼블릭 이더리움 블록체인 데이터만 조회합니다.</div>
     </footer>
+  </div>
 
-    <a href="https://pushed-carry-venture-power.trycloudflare.com" class="secret-ops-link" aria-label="운영실" target="_blank" rel="noopener noreferrer">●</a>
-    <script src="js/main.js"></script>
-    <script src="js/i18n.js"></script>
+  <!-- =====================================================================
+       SCREEN 3: PRINT / PDF OFFICIAL CERTIFICATE (VISIBLE ONLY ON PRINT)
+       ===================================================================== -->
+  <section id="printCertificate" class="print-certificate" aria-hidden="true">
+    <div class="cert-frame">
+      <div class="cert-header">
+        <div>
+          <h1 class="cert-title">디지털 자산 보유 증명서 (Certificate of Digital Asset Holdings)</h1>
+          <p id="certOwnerLine" class="cert-sub">AgentStar Proof of Reserves · https://agentstar.me</p>
+        </div>
+        <div id="certMetaBlock" class="cert-meta"></div>
+      </div>
+
+      <div class="cert-summary-grid">
+        <div class="cert-kpi">
+          <div class="cert-kpi-label">보유 수량 (Verified ETH)</div>
+          <div id="certTotalEth" class="cert-kpi-val mono">-- ETH</div>
+        </div>
+        <div class="cert-kpi">
+          <div class="cert-kpi-label">원화 평가액 (KRW)</div>
+          <div id="certTotalKrw" class="cert-kpi-val num">₩ --</div>
+        </div>
+        <div class="cert-kpi">
+          <div class="cert-kpi-label">달러 평가액 (USD)</div>
+          <div id="certTotalUsd" class="cert-kpi-val num">$ --</div>
+        </div>
+      </div>
+
+      <div class="cert-section-title">1. 검증 대상 이더리움 메인넷 지갑 보유 내역</div>
+      <table class="cert-table">
+        <thead>
+          <tr>
+            <th>지갑 구분</th>
+            <th>이더리움 주소 (Ethereum Mainnet)</th>
+            <th>보유 수량 (ETH)</th>
+            <th>원화 평가액 (KRW)</th>
+            <th>달러 평가액 (USD)</th>
+            <th>소유권 검증</th>
+          </tr>
+        </thead>
+        <tbody id="certWalletRows"></tbody>
+      </table>
+
+      <div class="cert-section-title">2. 적용 시세 및 온체인 검증 근거</div>
+      <table class="cert-table">
+        <tbody id="certReferenceRows"></tbody>
+      </table>
+
+      <div class="cert-note">
+        <strong>검증 확인 안내:</strong> 위 자산 내역은 발급 시각 기준 이더리움 메인넷(Chain ID: 1)의 공개 블록체인 원장에서 실시간 조회된 값입니다.
+        제3자는 각 주소의 Etherscan(<code>https://etherscan.io/address/0x...</code>) 링크에서 동일한 실시간 잔액과 거래 이력을 독립적으로 교차 확인할 수 있습니다.
+        암호화폐 시세 변동에 따라 원화·달러 환산 평가액은 조회 시점마다 변동될 수 있습니다.
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- External Libraries (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+
+  <!-- Portal Modules -->
+  <script src="js/crypto-gate.js"></script>
+  <script src="js/vault-config.js"></script>
+  <script src="js/blockchain.js"></script>
+  <script src="js/delegation.js"></script>
+  <script src="js/lookup.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

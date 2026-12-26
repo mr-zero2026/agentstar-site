@@ -1,0 +1,7 @@
+# 로컬 전용 설정 도구, 개인 스크린샷 문서 및 임시 파일 제외
+tools/
+docs/
+.env
+*.local.json
+.DS_Store
+Thumbs.db
