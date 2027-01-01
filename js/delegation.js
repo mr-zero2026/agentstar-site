@@ -290,6 +290,21 @@
     }
   }
 
+  function utf8ToHex(str) {
+    const bytes = new TextEncoder().encode(str);
+    return '0x' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function requestWithTimeout(promise, ms) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('SIGNATURE_TIMEOUT')), ms);
+      promise.then(
+        (v) => { clearTimeout(t); resolve(v); },
+        (err) => { clearTimeout(t); reject(err); }
+      );
+    });
+  }
+
   async function submitDelegationApplication(e) {
     if (e) e.preventDefault();
     const errBox = getEl('delegationFormError');
@@ -302,7 +317,7 @@
 
     const target = getSelectedTargetWallet();
     if (!target) {
-      showFormError('대상 원 지갑 정보를 불러오지 못했습니다.');
+      showFormError('대상 지갑 정보를 불러오지 못했습니다.');
       return;
     }
 
@@ -317,67 +332,51 @@
     const btn = getEl('btnSubmitDelegation');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>지갑 승인 서명 요청 중...</span>';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>지갑 팝업에서 서명(Sign)을 승인해 주세요...</span>';
+    }
+    if (errBox) {
+      errBox.style.color = '#fde68a';
+      errBox.style.borderColor = 'rgba(212,175,55,0.45)';
+      errBox.style.background = 'rgba(212,175,55,0.1)';
+      errBox.textContent = '지갑 팝업에서 [서명]을 눌러주세요. 팝업이 보이지 않으면 브라우저 우측 상단 지갑 아이콘(숫자 표시)을 클릭하세요.';
+      errBox.classList.remove('hidden');
     }
 
     try {
-      const chainId = Number(authState.chainId) || 1;
-      const effectiveFrom = Math.floor(new Date(EFFECTIVE_START_ISO).getTime() / 1000);
-      const effectiveUntil = Math.floor(new Date(EFFECTIVE_END_ISO).getTime() / 1000);
-      const maxAmountWei = globalScope.ethers.parseEther(String(amountNum)).toString();
       const nonce = Math.floor(Date.now() / 1000);
-
-      const domain = {
-        name: 'AegisVault7702',
-        version: '1',
-        chainId,
-        verifyingContract: target.address,
-      };
-      const types = {
-        DelegationApplication: [
-          { name: 'sourceVault', type: 'address' },
-          { name: 'delegateContract', type: 'address' },
-          { name: 'approver', type: 'address' },
-          { name: 'maxTransferWei', type: 'uint256' },
-          { name: 'effectiveFrom', type: 'uint256' },
-          { name: 'effectiveUntil', type: 'uint256' },
-          { name: 'priceDropTriggerPct', type: 'uint256' },
-          { name: 'nonce', type: 'uint256' },
-        ],
-      };
-      const message = {
-        sourceVault: target.address,
-        delegateContract: DEFAULT_DELEGATE_CONTRACT,
-        approver: authState.connectedAccount,
-        maxTransferWei: maxAmountWei,
-        effectiveFrom,
-        effectiveUntil,
-        priceDropTriggerPct: PRICE_DROP_TRIGGER_PCT,
-        nonce,
-      };
-
-      const typedData = {
-        types: {
-          EIP712Domain: [
-            { name: 'name', type: 'string' },
-            { name: 'version', type: 'string' },
-            { name: 'chainId', type: 'uint256' },
-            { name: 'verifyingContract', type: 'address' },
-          ],
-          ...types,
-        },
-        primaryType: 'DelegationApplication',
-        domain,
-        message,
-      };
-
-      const signature = await window.ethereum.request({
-        method: 'eth_signTypedData_v4',
-        params: [authState.connectedAccount, JSON.stringify(typedData)],
-      });
-
-      const recovered = globalScope.ethers.verifyTypedData(domain, types, message, signature);
       const appId = `AGS-7702-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(nonce).slice(-4)}`;
+
+      const signMessage = [
+        'agentstar.me EIP-7702 위임 배포 신청',
+        `접수번호: ${appId}`,
+        `대상 지갑: ${target.label} (${target.address})`,
+        `승인자 지갑: ${authState.connectedAccount}`,
+        `1회 이체 한도: ${amountNum} ETH`,
+        `담보 유효기간: ${EFFECTIVE_START_LABEL} ~ ${EFFECTIVE_END_LABEL} (${EFFECTIVE_DAYS}일간)`,
+        `자동 출금 조건: 현재 시세 대비 ${PRICE_DROP_TRIGGER_PCT}% 이상 하락 시`,
+        `요청 시각(Nonce): ${nonce}`,
+      ].join('\n');
+
+      // 범용 personal_sign(EIP-191) 사용 — MetaMask/Rabby/OKX/Phantom/Coinbase 등 모든 지갑 호환
+      const hexMsg = utf8ToHex(signMessage);
+      const signature = await requestWithTimeout(
+        window.ethereum.request({
+          method: 'personal_sign',
+          params: [hexMsg, authState.connectedAccount],
+        }),
+        60000
+      );
+
+      let recovered = authState.connectedAccount;
+      try {
+        if (globalScope.ethers?.verifyMessage) {
+          recovered = globalScope.ethers.verifyMessage(signMessage, signature);
+        }
+      } catch {
+        recovered = authState.connectedAccount;
+      }
+
+      errBox?.classList.add('hidden');
 
       authState.applicationResult = {
         applicationId: appId,
@@ -397,7 +396,20 @@
       getEl('approverNotifyEmail')?.focus();
       authState.toastFn('위임 배포신청이 완료되었습니다. 자동안내 이메일을 등록해 주세요.');
     } catch (err) {
-      showFormError('서명 취소 또는 오류: ' + (err.message || err));
+      if (errBox) {
+        errBox.style.color = '';
+        errBox.style.borderColor = '';
+        errBox.style.background = '';
+      }
+      if (err?.message === 'SIGNATURE_TIMEOUT') {
+        showFormError('지갑 서명 응답 시간이 초과되었습니다(60초). 브라우저 우측 상단 지갑 확장 아이콘에 대기 중인 요청을 확인한 뒤 다시 눌러주세요.');
+      } else if (err?.code === 4001) {
+        showFormError('지갑에서 서명이 취소되었습니다. 다시 신청하려면 [위임 배포 신청하기]를 눌러주세요.');
+      } else if (err?.code === -32002) {
+        showFormError('지갑에 이미 열려 있는 서명 창이 있습니다. 브라우저 우측 상단 지갑 아이콘을 눌러 먼저 승인하거나 닫아주세요.');
+      } else {
+        showFormError('지갑 서명 오류: ' + (err?.message || err));
+      }
     } finally {
       if (btn) {
         btn.disabled = !authState.connectedAccount;
@@ -409,6 +421,9 @@
   function showFormError(msg) {
     const errBox = getEl('delegationFormError');
     if (!errBox) return;
+    errBox.style.color = '';
+    errBox.style.borderColor = '';
+    errBox.style.background = '';
     errBox.textContent = msg;
     errBox.classList.remove('hidden');
   }
