@@ -298,7 +298,8 @@
       [wallet],
       activeDel ? [activeDel] : [],
       showToast,
-      state.vault?.adminEmail || ''
+      state.vault?.adminEmail || '',
+      state.vault?.backendUrl || ''
     );
   }
 

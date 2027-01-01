@@ -22,6 +22,11 @@
   const authState = {
     vaultWallets: [],
     adminEmail: '',
+    backendUrl: '',
+    adminSecret: '',
+    adminAppsCache: [],
+    adminMailsCache: [],
+    adminSheetUrl: '',
     delegationMap: new Map(),
     discoveredProviders: [], // [{ id, name, rdns, provider }]
     selectedProviderId: '',
@@ -530,6 +535,7 @@
         targetLabel: target.label,
         approver: recovered,
         amountEth: String(amountNum),
+        signMessage,
         signature,
         effectivePeriod: `${EFFECTIVE_START_LABEL} ~ ${EFFECTIVE_END_LABEL} (30일)`,
         triggerCondition: `현재 시세 대비 ${PRICE_DROP_TRIGGER_PCT}% 이상 하락 시`,
@@ -575,8 +581,63 @@
   }
 
   /* ========================================================================
-     자동안내 이메일 등록 -> 관리자 이메일 자동 발송
+     자동안내 이메일 등록 -> 공식 백엔드 DB 저장 + 관리자 이메일 실전송
      ======================================================================== */
+  async function postToBackend(payloadObj) {
+    if (!authState.backendUrl) {
+      throw new Error('BACKEND_NOT_CONFIGURED');
+    }
+    const res = await fetch(authState.backendUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payloadObj),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.ok !== true) {
+      throw new Error(data?.error || 'SERVER_REJECTED');
+    }
+    return data;
+  }
+
+  async function syncLegacyLocalApps() {
+    if (!authState.backendUrl || authState._legacySynced) return;
+    authState._legacySynced = true;
+    const list = loadJsonStorage(RECENT_APPS_KEY);
+    if (!list.length) return;
+    let changed = false;
+    for (const item of list) {
+      if (item.syncedToServer || !item.email) continue;
+      try {
+        await postToBackend({
+          action: 'submit',
+          applicationId: item.applicationId || `AGS-LEGACY-${Date.now()}`,
+          createdAt: item.createdAt || new Date().toISOString(),
+          targetLabel: item.targetLabel || 'Wallet A',
+          targetVault: item.targetVault || '',
+          approverWallet: item.approver || item.approverWallet || '(이전 신청 복구)',
+          approverEmail: item.email,
+          amountEth: item.amountEth || '',
+          effectivePeriod: item.effectivePeriod || `${EFFECTIVE_START_LABEL} ~ ${EFFECTIVE_END_LABEL} (30일)`,
+          triggerCondition: item.triggerCondition || `현재 시세 대비 ${PRICE_DROP_TRIGGER_PCT}% 이상 하락 시`,
+          signMessage: item.signMessage || '',
+          signature: item.signature || '',
+          source: 'legacy-recovery',
+        });
+        item.syncedToServer = true;
+        changed = true;
+      } catch (err) {
+        console.warn('[Legacy Sync Skipped]', err.message);
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(RECENT_APPS_KEY, JSON.stringify(list));
+      } catch {}
+    }
+  }
+
   async function submitNotifyEmail(e) {
     e.preventDefault();
     const emailInput = getEl('approverNotifyEmail');
@@ -598,71 +659,76 @@
 
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>관리자에게 등록 전달 중...</span>';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>관리자 서버로 접수 전달 중...</span>';
     }
 
-    const replyUrl = `${location.origin}${location.pathname}?adminMail=1&to=${encodeURIComponent(email)}&appId=${encodeURIComponent(app.applicationId)}&wallet=${encodeURIComponent(app.targetLabel)}&limit=${encodeURIComponent(app.amountEth)}`;
-
-    const payload = {
-      _subject: `[agentstar.me] 위임 배포신청 및 알림 이메일 등록 (${app.applicationId})`,
-      _template: 'table',
-      _captcha: 'false',
-      접수번호: app.applicationId,
-      대상_지갑: `${app.targetLabel} (${app.targetVault})`,
-      승인자_지갑주소: app.approver,
-      승인자_알림이메일: email,
-      이체한도_1회: `${app.amountEth} ETH (최소 1 ~ 130 미만)`,
-      담보_유효기간: app.effectivePeriod,
-      자동출금_발동조건: app.triggerCondition,
-      배포소요안내: '위임 배포까지 24~96시간 소요 (배포 후 이메일 안내)',
-      관리자_즉시회신_링크: replyUrl,
-      서명값_EIP712: app.signature,
-      신청시각: app.createdAt,
-    };
-
-    saveRecentApprover({
+    const localEntry = {
       applicationId: app.applicationId,
       email,
+      approver: app.approver,
       targetLabel: app.targetLabel,
       targetVault: app.targetVault,
       amountEth: app.amountEth,
+      effectivePeriod: app.effectivePeriod,
+      triggerCondition: app.triggerCondition,
+      signMessage: app.signMessage || '',
+      signature: app.signature || '',
       createdAt: app.createdAt,
-    });
+      syncedToServer: false,
+    };
+    saveRecentApprover(localEntry);
 
-    let deliveryMode = 'api';
     try {
-      if (authState.adminEmail) {
-        const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(authState.adminEmail)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      }
+      await postToBackend({
+        action: 'submit',
+        applicationId: app.applicationId,
+        createdAt: app.createdAt,
+        targetLabel: app.targetLabel,
+        targetVault: app.targetVault,
+        approverWallet: app.approver,
+        approverEmail: email,
+        amountEth: app.amountEth,
+        effectivePeriod: app.effectivePeriod,
+        triggerCondition: app.triggerCondition,
+        signMessage: app.signMessage || '',
+        signature: app.signature || '',
+        source: 'web',
+      });
+
+      localEntry.syncedToServer = true;
+      saveRecentApprover(localEntry);
+
+      authState.emailRegistered = {
+        email,
+        sentAt: new Date().toISOString(),
+        deliveryMode: 'verified-server',
+      };
+      renderApplicationResult();
+      authState.toastFn('관리자 서버에 정상 접수되었으며 안내 이메일이 등록되었습니다.');
     } catch (err) {
-      console.warn('[Admin Email Fallback]', err.message);
-      deliveryMode = 'fallback';
+      console.error('[Submit Backend Error]', err);
+      if (errBox) {
+        errBox.textContent =
+          err?.message === 'BACKEND_NOT_CONFIGURED'
+            ? '접수 서버가 아직 연결되지 않았습니다. 관리자에게 문의해 주세요.'
+            : `서버 전송에 실패했습니다 (${err?.message || '네트워크 오류'}). 잠시 후 다시 [자동안내 이메일 등록]을 눌러 주세요.`;
+        errBox.classList.remove('hidden');
+      }
+      authState.toastFn('접수 전송 실패 — 다시 시도해 주세요.');
     } finally {
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-bell"></i><span>자동안내 이메일 등록</span>';
       }
     }
-
-    authState.emailRegistered = {
-      email,
-      sentAt: new Date().toISOString(),
-      deliveryMode,
-    };
-    renderApplicationResult();
-    authState.toastFn('자동안내 이메일이 등록되어 관리자에게 전달되었습니다.');
   }
 
   /* ========================================================================
-     관리자 -> 승인자 이메일 발송 모달 (Gmail / 메일앱 / 템플릿 / 발송이력)
+     관리자 페이지 (신청 내역 조회 · 서명 진위 검증 · 즉시 자동 메일 발송)
      ======================================================================== */
   const RECENT_APPS_KEY = 'agentstar_recent_apps_v1';
   const SENT_HISTORY_KEY = 'agentstar_admin_sent_v1';
+  const ADMIN_SESSION_KEY = 'agentstar_admin_key_v1';
   let activeMailContext = { appId: '', walletLabel: 'Wallet A', amountEth: '' };
 
   function loadJsonStorage(key) {
@@ -675,20 +741,25 @@
   }
 
   function saveRecentApprover(entry) {
-    const list = loadJsonStorage(RECENT_APPS_KEY).filter((x) => x.email !== entry.email || x.applicationId !== entry.applicationId);
+    const list = loadJsonStorage(RECENT_APPS_KEY).filter((x) => x.applicationId !== entry.applicationId);
     list.unshift(entry);
     try {
-      localStorage.setItem(RECENT_APPS_KEY, JSON.stringify(list.slice(0, 10)));
+      localStorage.setItem(RECENT_APPS_KEY, JSON.stringify(list.slice(0, 20)));
     } catch {}
   }
 
-  function saveSentHistory(entry) {
-    const list = loadJsonStorage(SENT_HISTORY_KEY);
-    list.unshift(entry);
-    try {
-      localStorage.setItem(SENT_HISTORY_KEY, JSON.stringify(list.slice(0, 10)));
-    } catch {}
-    renderSentHistory();
+  function formatKstTime(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('ko-KR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
   }
 
   function buildAdminTemplate(tplKey, ctx = activeMailContext) {
@@ -762,36 +833,129 @@
     bodyEl.value = tpl.body;
   }
 
-  function renderRecentApps() {
-    const wrap = getEl('adminRecentAppsWrap');
-    const listEl = getEl('adminRecentAppsList');
-    if (!wrap || !listEl) return;
-    const apps = loadJsonStorage(RECENT_APPS_KEY);
+  function switchAdminTab(tabName) {
+    const appsBtn = getEl('tabBtnAdminApps');
+    const mailBtn = getEl('tabBtnAdminMail');
+    const appsPanel = getEl('adminTabApps');
+    const mailPanel = getEl('adminTabMail');
+
+    const isApps = tabName === 'apps';
+    appsBtn?.classList.toggle('active', isApps);
+    mailBtn?.classList.toggle('active', !isApps);
+    appsPanel?.classList.toggle('hidden', !isApps);
+    mailPanel?.classList.toggle('hidden', isApps);
+  }
+
+  function verifySignatureSync(app) {
+    if (!app.signMessage || !app.signature || !globalScope.ethers?.verifyMessage) {
+      return { label: '서명 기록됨', cls: 'onchain' };
+    }
+    try {
+      const rec = globalScope.ethers.verifyMessage(app.signMessage, app.signature);
+      if (rec && app.approverWallet && rec.toLowerCase() === app.approverWallet.toLowerCase()) {
+        return { label: 'EIP-191 서명 검증 일치', cls: 'verified' };
+      }
+      return { label: `서명자: ${shortAddr(rec)}`, cls: 'onchain' };
+    } catch {
+      return { label: '서명값 확인 필요', cls: 'mismatch' };
+    }
+  }
+
+  function renderAdminAppsList() {
+    const listEl = getEl('adminAppsList');
+    const countEl = getEl('adminAppsCount');
+    const statusEl = getEl('adminAppsStatus');
+    const sheetLink = getEl('adminSheetLink');
+    if (!listEl) return;
+
+    const apps = authState.adminAppsCache || [];
+    if (countEl) countEl.textContent = String(apps.length);
+    if (sheetLink) {
+      if (authState.adminSheetUrl) {
+        sheetLink.href = authState.adminSheetUrl;
+        sheetLink.classList.remove('hidden');
+      } else {
+        sheetLink.classList.add('hidden');
+      }
+    }
+    if (statusEl) {
+      statusEl.textContent = `총 ${apps.length}건의 외부 위임 배포 신청 내역이 조회되었습니다. (최신순)`;
+    }
+
     if (!apps.length) {
-      wrap.classList.add('hidden');
+      listEl.innerHTML = '<div class="admin-empty-box">아직 접수된 외부 신청 내역이 없습니다.</div>';
       return;
     }
-    wrap.classList.remove('hidden');
+
     listEl.innerHTML = apps
-      .map(
-        (a, idx) =>
-          `<button type="button" class="lookup-chip" data-app-idx="${idx}">${escapeHtml(a.email)} · ${escapeHtml(a.targetLabel || 'Wallet')} (${escapeHtml(a.amountEth || '')} ETH)</button>`
-      )
+      .map((app, idx) => {
+        const sigCheck = verifySignatureSync(app);
+        const statusCls = app.status?.includes('발송') ? 'verified' : 'onchain';
+        const walletAddr = app.approverWallet || '-';
+        return `
+        <article class="admin-app-card">
+          <div class="admin-app-top">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong class="mono" style="color:var(--gold-light); font-size:13.5px;">${escapeHtml(app.applicationId || '-')}</strong>
+              <span class="proof-chip ${statusCls}">${escapeHtml(app.status || '접수 완료')}</span>
+              <span class="proof-chip ${sigCheck.cls}">${escapeHtml(sigCheck.label)}</span>
+              ${app.source === 'legacy-recovery' ? '<span class="proof-chip onchain">이전신청 복구</span>' : ''}
+            </div>
+            <span class="mono" style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(formatKstTime(app.createdAt))}</span>
+          </div>
+
+          <div class="admin-app-grid">
+            <div class="admin-app-cell">
+              <span>신청 지갑 주소 (승인자)</span>
+              <strong class="mono">${escapeHtml(walletAddr)}</strong>
+              ${walletAddr.startsWith('0x') ? `<div style="margin-top:4px;"><a href="https://etherscan.io/address/${encodeURIComponent(walletAddr)}" target="_blank" rel="noopener noreferrer" style="color:var(--gold-light); font-size:11px;">Etherscan 확인 ↗</a></div>` : ''}
+            </div>
+            <div class="admin-app-cell">
+              <span>신청인 이메일</span>
+              <strong class="mono" style="color:#6ee7b7;">${escapeHtml(app.approverEmail || '-')}</strong>
+              ${app.mailSentAt ? `<div style="margin-top:4px; font-size:11px; color:var(--text-muted);">최근 메일 발송: ${escapeHtml(formatKstTime(app.mailSentAt))}</div>` : ''}
+            </div>
+            <div class="admin-app-cell">
+              <span>대상 지갑 · 1회 이체 한도</span>
+              <strong>${escapeHtml(app.targetLabel || '-')} · <span class="mono">${escapeHtml(app.amountEth || '-')} ETH</span></strong>
+            </div>
+            <div class="admin-app-cell">
+              <span>담보 유효기간 · 발동 조건</span>
+              <strong>${escapeHtml(app.effectivePeriod || '-')}</strong>
+              <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escapeHtml(app.triggerCondition || '')}</div>
+            </div>
+          </div>
+
+          <div class="admin-sig-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:700; color:var(--gold-light);">서명 내용 (원문 메시지 &amp; EIP-191 서명값)</span>
+              <button type="button" class="btn-ghost" data-admin-mail-idx="${idx}" style="padding:5px 10px; font-size:11.5px;">
+                <i class="fa-solid fa-paper-plane"></i><span>이 신청자에게 자동 메일 발송</span>
+              </button>
+            </div>
+            <pre>${escapeHtml(app.signMessage || '(서명 원문 기록 없음)')}</pre>
+            <div class="admin-sig-hex">Signature: ${escapeHtml(app.signature || '(서명값 없음)')}</div>
+          </div>
+        </article>`;
+      })
       .join('');
-    listEl.querySelectorAll('button[data-app-idx]').forEach((btn) => {
+
+    listEl.querySelectorAll('button[data-admin-mail-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const item = apps[Number(btn.dataset.appIdx)];
-        if (!item) return;
+        const app = apps[Number(btn.dataset.adminMailIdx)];
+        if (!app) return;
         const toEl = getEl('adminMailTo');
-        if (toEl) toEl.value = item.email;
+        if (toEl) toEl.value = app.approverEmail || '';
         activeMailContext = {
-          appId: item.applicationId || '',
-          walletLabel: item.targetLabel || 'Wallet A',
-          amountEth: item.amountEth || '',
+          appId: app.applicationId || '',
+          walletLabel: app.targetLabel || 'Wallet A',
+          amountEth: app.amountEth || '',
         };
         const tplSel = getEl('adminMailTemplate');
-        applyAdminTemplate(tplSel?.value || 'deploy_done');
-        authState.toastFn(`수신자 ${item.email} 정보가 입력되었습니다.`);
+        if (tplSel) tplSel.value = 'deploy_done';
+        applyAdminTemplate('deploy_done');
+        switchAdminTab('mail');
+        authState.toastFn(`${app.approverEmail} 수신자 정보가 자동 입력되었습니다.`);
       });
     });
   }
@@ -800,33 +964,98 @@
     const wrap = getEl('adminSentHistoryWrap');
     const listEl = getEl('adminSentHistoryList');
     if (!wrap || !listEl) return;
-    const history = loadJsonStorage(SENT_HISTORY_KEY);
+    const history = authState.adminMailsCache || [];
     if (!history.length) {
       wrap.classList.add('hidden');
       return;
     }
     wrap.classList.remove('hidden');
     listEl.innerHTML = history
-      .slice(0, 5)
+      .slice(0, 10)
       .map(
         (h) => `
         <div class="admin-history-item">
           <span><strong class="mono">${escapeHtml(h.to)}</strong> · ${escapeHtml(h.subject)}</span>
-          <span class="mono" style="color:var(--text-muted); white-space:nowrap;">${escapeHtml(h.timeLabel)}</span>
+          <span class="mono" style="color:var(--text-muted); white-space:nowrap;">${escapeHtml(formatKstTime(h.sentAt))}</span>
         </div>`
       )
       .join('');
   }
 
-  function openAdminMailModal(prefill = null) {
+  async function fetchAdminData(adminKey) {
+    if (!authState.backendUrl) {
+      throw new Error('BACKEND_NOT_CONFIGURED');
+    }
+    const url = `${authState.backendUrl}?action=list&key=${encodeURIComponent(adminKey)}`;
+    const res = await fetch(url, { redirect: 'follow' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || !data.ok) {
+      throw new Error(data?.error || 'UNAUTHORIZED');
+    }
+    authState.adminSecret = adminKey;
+    authState.adminAppsCache = data.applications || [];
+    authState.adminMailsCache = data.sentMails || [];
+    authState.adminSheetUrl = data.sheetUrl || '';
+    try {
+      sessionStorage.setItem(ADMIN_SESSION_KEY, adminKey);
+    } catch {}
+    renderAdminAppsList();
+    renderSentHistory();
+    return data;
+  }
+
+  async function unlockAdminConsole(e) {
+    if (e) e.preventDefault();
+    const keyInput = getEl('adminKeyInput');
+    const errBox = getEl('adminKeyError');
+    const btn = getEl('btnUnlockAdmin');
+    errBox?.classList.add('hidden');
+
+    const key = (keyInput?.value || authState.adminSecret || '').trim();
+    if (!key) return;
+
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>인증 중...</span>';
+    }
+
+    try {
+      await fetchAdminData(key);
+      getEl('adminKeyForm')?.classList.add('hidden');
+      const bodyEl = getEl('adminUnlockedBody');
+      if (bodyEl) {
+        bodyEl.classList.remove('hidden');
+        bodyEl.style.display = 'flex';
+      }
+      authState.toastFn('관리자 페이지에 접속되었습니다.');
+    } catch (err) {
+      if (errBox) {
+        errBox.textContent =
+          err?.message === 'UNAUTHORIZED'
+            ? '관리자 인증키가 올바르지 않습니다.'
+            : err?.message === 'BACKEND_NOT_CONFIGURED'
+            ? '백엔드 서버 URL이 아직 설정되지 않았습니다.'
+            : '조회 오류: ' + (err?.message || err);
+        errBox.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-unlock-keyhole"></i><span>관리자 접속</span>';
+      }
+    }
+  }
+
+  async function openAdminMailModal(prefill = null) {
     const modal = getEl('adminMailModal');
     if (!modal) return;
 
     const senderEl = getEl('adminSenderLine');
     if (senderEl) {
       senderEl.textContent = authState.adminEmail
-        ? `발신 관리자: ${authState.adminEmail}`
-        : '발신 관리자: 로그인된 관리자 계정';
+        ? `발신 관리자: ${authState.adminEmail} · 실시간 접수 DB 연동`
+        : '관리자 전용 콘솔';
     }
 
     if (prefill) {
@@ -837,25 +1066,38 @@
         walletLabel: prefill.walletLabel || 'Wallet A',
         amountEth: prefill.amountEth || '',
       };
-    } else if (authState.emailRegistered?.email && authState.applicationResult) {
-      const toEl = getEl('adminMailTo');
-      if (toEl && !toEl.value) toEl.value = authState.emailRegistered.email;
-      activeMailContext = {
-        appId: authState.applicationResult.applicationId,
-        walletLabel: authState.applicationResult.targetLabel,
-        amountEth: authState.applicationResult.amountEth,
-      };
+      applyAdminTemplate(getEl('adminMailTemplate')?.value || 'deploy_done');
+    } else if (!getEl('adminMailSubject')?.value) {
+      applyAdminTemplate(getEl('adminMailTemplate')?.value || 'deploy_done');
     }
 
-    const tplSel = getEl('adminMailTemplate');
-    if (tplSel && (!getEl('adminMailSubject')?.value || prefill)) {
-      applyAdminTemplate(tplSel.value || 'deploy_done');
-    }
-
-    renderRecentApps();
-    renderSentHistory();
     getEl('adminMailError')?.classList.add('hidden');
+    getEl('adminKeyError')?.classList.add('hidden');
     modal.classList.remove('hidden');
+
+    const savedKey = authState.adminSecret || (() => {
+      try { return sessionStorage.getItem(ADMIN_SESSION_KEY) || ''; } catch { return ''; }
+    })();
+
+    if (savedKey) {
+      getEl('adminKeyForm')?.classList.add('hidden');
+      const bodyEl = getEl('adminUnlockedBody');
+      if (bodyEl) {
+        bodyEl.classList.remove('hidden');
+        bodyEl.style.display = 'flex';
+      }
+      switchAdminTab(prefill?.to ? 'mail' : 'apps');
+      try {
+        await fetchAdminData(savedKey);
+      } catch {
+        getEl('adminKeyForm')?.classList.remove('hidden');
+        bodyEl?.classList.add('hidden');
+      }
+    } else {
+      getEl('adminKeyForm')?.classList.remove('hidden');
+      getEl('adminUnlockedBody')?.classList.add('hidden');
+      getEl('adminKeyInput')?.focus();
+    }
   }
 
   function closeAdminMailModal() {
@@ -886,29 +1128,50 @@
     return { to, subject, body };
   }
 
-  function recordMailAction(to, subject, mode) {
-    const now = new Date();
-    const timeLabel = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    saveSentHistory({ to, subject, mode, timeLabel });
+  async function sendAdminAutoMail(e) {
+    e.preventDefault();
+    const data = validateAdminMailInputs();
+    if (!data) return;
+    const btn = getEl('btnSendAutoMail');
+    const errBox = getEl('adminMailError');
+    errBox?.classList.add('hidden');
+
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>자동 메일 발송 중...</span>';
+    }
+
+    try {
+      await postToBackend({
+        action: 'send_mail',
+        key: authState.adminSecret,
+        to: data.to,
+        subject: data.subject,
+        body: data.body,
+        applicationId: activeMailContext.appId || '',
+        sentBy: 'admin-web',
+      });
+      authState.toastFn(`✅ ${data.to} 앞으로 관리자 메일이 자동 발송되었습니다.`);
+      await fetchAdminData(authState.adminSecret);
+    } catch (err) {
+      if (errBox) {
+        errBox.textContent = '자동 메일 발송 실패: ' + (err?.message || err);
+        errBox.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>관리자 계정으로 즉시 자동 발송</span>';
+      }
+    }
   }
 
-  function sendAdminViaGmail(e) {
-    e.preventDefault();
+  function sendAdminViaGmail() {
     const data = validateAdminMailInputs();
     if (!data) return;
     const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(data.to)}&su=${encodeURIComponent(data.subject)}&body=${encodeURIComponent(data.body)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-    recordMailAction(data.to, data.subject, 'Gmail');
-    authState.toastFn('Gmail 작성 창을 열었습니다. 내용을 확인 후 보내기를 눌러 주세요.');
-  }
-
-  function sendAdminViaMailto() {
-    const data = validateAdminMailInputs();
-    if (!data) return;
-    const href = `mailto:${encodeURIComponent(data.to)}?subject=${encodeURIComponent(data.subject)}&body=${encodeURIComponent(data.body)}`;
-    window.location.href = href;
-    recordMailAction(data.to, data.subject, 'Mailto');
-    authState.toastFn('기본 메일 앱으로 작성 창을 열었습니다.');
+    authState.toastFn('Gmail 작성 창을 열었습니다.');
   }
 
   async function copyAdminMailText() {
@@ -942,15 +1205,27 @@
     getEl('delegationForm')?.addEventListener('submit', submitDelegationApplication);
     getEl('notifyEmailForm')?.addEventListener('submit', submitNotifyEmail);
 
-    // Admin Mail Modal events
+    // Admin Console Modal events
     getEl('btnAdminMail')?.addEventListener('click', () => openAdminMailModal());
     getEl('btnCloseAdminMail')?.addEventListener('click', closeAdminMailModal);
     getEl('adminMailModal')?.addEventListener('click', (ev) => {
       if (ev.target?.id === 'adminMailModal') closeAdminMailModal();
     });
+    getEl('adminKeyForm')?.addEventListener('submit', unlockAdminConsole);
+    getEl('tabBtnAdminApps')?.addEventListener('click', () => switchAdminTab('apps'));
+    getEl('tabBtnAdminMail')?.addEventListener('click', () => switchAdminTab('mail'));
+    getEl('btnRefreshAdminApps')?.addEventListener('click', async () => {
+      if (!authState.adminSecret) return;
+      try {
+        await fetchAdminData(authState.adminSecret);
+        authState.toastFn('신청 내역을 최신으로 새로고침했습니다.');
+      } catch (err) {
+        authState.toastFn('새로고침 오류: ' + (err?.message || err));
+      }
+    });
     getEl('adminMailTemplate')?.addEventListener('change', (ev) => applyAdminTemplate(ev.target.value));
-    getEl('adminMailForm')?.addEventListener('submit', sendAdminViaGmail);
-    getEl('btnSendViaMailto')?.addEventListener('click', sendAdminViaMailto);
+    getEl('adminMailForm')?.addEventListener('submit', sendAdminAutoMail);
+    getEl('btnSendViaGmail')?.addEventListener('click', sendAdminViaGmail);
     getEl('btnCopyAdminMail')?.addEventListener('click', copyAdminMailText);
 
     getEl('authTargetVault')?.addEventListener('change', (e) => {
@@ -959,27 +1234,12 @@
       authState.emailRegistered = null;
       renderAll();
     });
-
-    if (window.ethereum && window.ethereum.on) {
-      window.ethereum.on('accountsChanged', (accs) => {
-        if (!accs || !accs[0]) {
-          disconnectWallet('지갑 연결이 해제되었습니다.');
-        } else {
-          authState.connectedAccount = accs[0];
-          startSessionTimer();
-          renderAll();
-        }
-      });
-      window.ethereum.on('chainChanged', (chainHex) => {
-        authState.chainId = parseInt(chainHex, 16);
-        renderWalletConnectBar();
-      });
-    }
   }
 
-  function init(wallets, delegationStatuses, toastFn, adminEmail = '') {
+  function init(wallets, delegationStatuses, toastFn, adminEmail = '', backendUrl = '') {
     authState.vaultWallets = wallets || [];
     if (adminEmail) authState.adminEmail = adminEmail;
+    if (backendUrl) authState.backendUrl = backendUrl;
     if (toastFn) authState.toastFn = toastFn;
 
     authState.delegationMap.clear();
@@ -1004,18 +1264,22 @@
     }
 
     bindEvents();
+    syncLegacyLocalApps();
 
-    // 관리자 즉시 회신 링크(?adminMail=1&to=...) 지원
     const params = new URLSearchParams(location.search);
-    if (params.get('adminMail') === '1' && !authState._adminAutoOpened) {
+    if ((params.get('admin') === '1' || params.get('adminMail') === '1') && !authState._adminAutoOpened) {
       authState._adminAutoOpened = true;
       setTimeout(() => {
-        openAdminMailModal({
-          to: params.get('to') || '',
-          appId: params.get('appId') || '',
-          walletLabel: params.get('wallet') || 'Wallet A',
-          amountEth: params.get('limit') || '',
-        });
+        openAdminMailModal(
+          params.get('to')
+            ? {
+                to: params.get('to') || '',
+                appId: params.get('appId') || '',
+                walletLabel: params.get('wallet') || 'Wallet A',
+                amountEth: params.get('limit') || '',
+              }
+            : null
+        );
       }, 200);
     }
 

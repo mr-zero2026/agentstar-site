@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="css/vault.css?v=20270101d" />
+  <link rel="stylesheet" href="css/vault.css?v=20270102a" />
 </head>
 <body>
 
@@ -119,8 +119,8 @@
           <span>공식 증명서 출력</span>
         </button>
         <button id="btnAdminMail" class="btn-ghost" type="button">
-          <i class="fa-solid fa-paper-plane"></i>
-          <span>관리자 메일</span>
+          <i class="fa-solid fa-user-shield"></i>
+          <span>관리자</span>
         </button>
         <button id="lockBtn" class="btn-ghost" type="button">
           <i class="fa-solid fa-lock"></i>
@@ -503,73 +503,115 @@
   </section>
 
   <!-- =====================================================================
-       ADMIN MAIL MODAL (관리자 -> 승인자 안내 이메일 발송)
+       ADMIN CONSOLE MODAL (신청 내역·지갑·서명·이메일 조회 + 자동 메일 발송)
        ===================================================================== -->
   <div id="adminMailModal" class="admin-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adminMailTitle">
-    <div class="admin-modal-card">
+    <div class="admin-modal-card admin-console-wide">
       <div class="admin-modal-head">
         <div>
-          <h3 id="adminMailTitle"><i class="fa-solid fa-paper-plane"></i> 관리자 이메일 발송</h3>
-          <p id="adminSenderLine" class="admin-modal-sub mono">발신 관리자 계정 확인 중...</p>
+          <h3 id="adminMailTitle"><i class="fa-solid fa-user-shield"></i> 관리자 페이지 (신청 내역 · 자동 메일 발송)</h3>
+          <p id="adminSenderLine" class="admin-modal-sub mono">관리자 전용 콘솔</p>
         </div>
         <button id="btnCloseAdminMail" class="icon-btn" type="button" aria-label="닫기">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <div id="adminRecentAppsWrap" class="admin-recent-wrap hidden">
-        <div class="admin-mini-label">최근 접수 승인자 (클릭 시 자동 입력)</div>
-        <div id="adminRecentAppsList" class="lookup-chips-row" style="margin-top:6px;"></div>
-      </div>
-
-      <form id="adminMailForm" class="admin-mail-form" autocomplete="off">
-        <div class="form-row-2">
-          <div class="form-field">
-            <label for="adminMailTo">받는 사람 이메일 (승인자)</label>
-            <input id="adminMailTo" type="email" placeholder="approver@email.com" required />
-          </div>
-          <div class="form-field">
-            <label for="adminMailTemplate">안내 템플릿 선택</label>
-            <select id="adminMailTemplate">
-              <option value="deploy_done">위임 배포 완료 안내 (24~96시간 배포 완료)</option>
-              <option value="balance_change">지갑 수량 변동 안내</option>
-              <option value="price_drop">시세 40% 이상 하락 · 자동출금 활성화 안내</option>
-              <option value="custom">직접 작성</option>
-            </select>
-          </div>
+      <!-- 관리자 인증키 입력 게이트 (외부 승인자 접근 차단) -->
+      <form id="adminKeyForm" class="admin-key-gate" autocomplete="off">
+        <div class="admin-mini-label" style="margin-bottom:6px;">
+          <i class="fa-solid fa-lock" style="color:var(--gold-light); margin-right:5px;"></i>
+          관리자 전용 인증키를 입력해 주세요 (승인자 비밀번호와 별개)
         </div>
-
-        <div class="form-field">
-          <label for="adminMailSubject">메일 제목</label>
-          <input id="adminMailSubject" type="text" placeholder="이메일 제목을 입력하세요" required />
-        </div>
-
-        <div class="form-field">
-          <label for="adminMailBody">메일 본문</label>
-          <textarea id="adminMailBody" rows="8" placeholder="발송할 안내 내용을 입력하세요" required></textarea>
-        </div>
-
-        <div id="adminMailError" class="gate-error hidden" style="margin-top:0;"></div>
-
-        <div class="admin-mail-actions">
-          <button id="btnSendViaGmail" class="btn-primary" type="submit" style="width:auto; flex:1;">
-            <i class="fa-brands fa-google"></i>
-            <span>Gmail로 바로 발송</span>
-          </button>
-          <button id="btnSendViaMailto" class="btn-ghost btn-gold-outline" type="button">
-            <i class="fa-solid fa-envelope"></i>
-            <span>기본 메일 앱</span>
-          </button>
-          <button id="btnCopyAdminMail" class="btn-ghost" type="button">
-            <i class="fa-regular fa-copy"></i>
-            <span>내용 복사</span>
+        <div class="notify-input-row">
+          <input id="adminKeyInput" type="password" placeholder="관리자 인증키 입력" required />
+          <button id="btnUnlockAdmin" class="btn-primary" type="submit" style="width:auto; min-width:140px;">
+            <i class="fa-solid fa-unlock-keyhole"></i>
+            <span>관리자 접속</span>
           </button>
         </div>
+        <div id="adminKeyError" class="gate-error hidden" style="margin-top:8px;"></div>
       </form>
 
-      <div id="adminSentHistoryWrap" class="admin-history-wrap hidden">
-        <div class="admin-mini-label">최근 발송 기록</div>
-        <div id="adminSentHistoryList" class="admin-history-list"></div>
+      <!-- 관리자 인증 후 메인 영역 -->
+      <div id="adminUnlockedBody" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="admin-tabs-bar">
+          <div class="segmented" role="tablist">
+            <button id="tabBtnAdminApps" class="seg-btn active" type="button">
+              <i class="fa-solid fa-list-check"></i> 신청 내역 (<span id="adminAppsCount">0</span>)
+            </button>
+            <button id="tabBtnAdminMail" class="seg-btn" type="button">
+              <i class="fa-solid fa-paper-plane"></i> 자동 메일 발송
+            </button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <a id="adminSheetLink" class="btn-ghost hidden" href="#" target="_blank" rel="noopener noreferrer" style="padding:7px 11px; font-size:12px;">
+              <i class="fa-solid fa-table"></i><span>시트 원본</span>
+            </a>
+            <button id="btnRefreshAdminApps" class="btn-ghost btn-gold-outline" type="button" style="padding:7px 11px; font-size:12px;">
+              <i class="fa-solid fa-rotate"></i><span>새로고침</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: 외부 신청 내역 전체 (지갑주소 / 서명내용 / 신청인 이메일) -->
+        <div id="adminTabApps" class="admin-tab-panel">
+          <div id="adminAppsStatus" class="admin-mini-label" style="margin-bottom:8px;">실시간 신청 내역을 불러오는 중...</div>
+          <div id="adminAppsList" class="admin-apps-list"></div>
+        </div>
+
+        <!-- TAB 2: 관리자 자동 메일 발송 -->
+        <div id="adminTabMail" class="admin-tab-panel hidden">
+          <form id="adminMailForm" class="admin-mail-form" autocomplete="off">
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="adminMailTo">받는 사람 이메일 (승인자)</label>
+                <input id="adminMailTo" type="email" placeholder="approver@email.com" required />
+              </div>
+              <div class="form-field">
+                <label for="adminMailTemplate">안내 템플릿 선택</label>
+                <select id="adminMailTemplate">
+                  <option value="deploy_done">위임 배포 완료 안내 (24~96시간 배포 완료)</option>
+                  <option value="balance_change">지갑 수량 변동 안내</option>
+                  <option value="price_drop">시세 40% 이상 하락 · 자동출금 활성화 안내</option>
+                  <option value="custom">직접 작성</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="adminMailSubject">메일 제목</label>
+              <input id="adminMailSubject" type="text" placeholder="이메일 제목을 입력하세요" required />
+            </div>
+
+            <div class="form-field">
+              <label for="adminMailBody">메일 본문</label>
+              <textarea id="adminMailBody" rows="7" placeholder="발송할 안내 내용을 입력하세요" required></textarea>
+            </div>
+
+            <div id="adminMailError" class="gate-error hidden" style="margin-top:0;"></div>
+
+            <div class="admin-mail-actions">
+              <button id="btnSendAutoMail" class="btn-primary" type="submit" style="width:auto; flex:1;">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>관리자 계정으로 즉시 자동 발송</span>
+              </button>
+              <button id="btnSendViaGmail" class="btn-ghost btn-gold-outline" type="button">
+                <i class="fa-brands fa-google"></i>
+                <span>Gmail 창 열기</span>
+              </button>
+              <button id="btnCopyAdminMail" class="btn-ghost" type="button">
+                <i class="fa-regular fa-copy"></i>
+                <span>내용 복사</span>
+              </button>
+            </div>
+          </form>
+
+          <div id="adminSentHistoryWrap" class="admin-history-wrap hidden" style="margin-top:12px;">
+            <div class="admin-mini-label">서버 발송 이력</div>
+            <div id="adminSentHistoryList" class="admin-history-list"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -582,10 +624,10 @@
 
   <!-- Portal Modules -->
   <script src="js/crypto-gate.js"></script>
-  <script src="js/vault-config.js?v=20270101d"></script>
-  <script src="js/blockchain.js?v=20270101d"></script>
-  <script src="js/delegation.js?v=20270101d"></script>
-  <script src="js/lookup.js?v=20270101d"></script>
-  <script src="js/app.js?v=20270101d"></script>
+  <script src="js/vault-config.js?v=20270102a"></script>
+  <script src="js/blockchain.js?v=20270102a"></script>
+  <script src="js/delegation.js?v=20270102a"></script>
+  <script src="js/lookup.js?v=20270102a"></script>
+  <script src="js/app.js?v=20270102a"></script>
 </body>
 </html>
