@@ -1,6 +1,6 @@
 /**
  * AgentStar Proof-of-Reserves — Encrypted Vault Payload
- * Generated at: 2026-12-25T07:09:33.290Z
+ * Generated at: 2027-01-01T10:23:25.815Z
  *
  * 이 파일에는 AES-256-GCM으로 암호화된 볼트 데이터만 저장됩니다.
  * 실제 이더리움 주소와 소유자 정보는 올바른 비밀번호를 입력해야만
@@ -13,8 +13,8 @@ window.AGENTSTAR_ENCRYPTED_VAULT = {
   "kdf": "PBKDF2-SHA256",
   "iterations": 210000,
   "cipher": "AES-256-GCM",
-  "salt": "DPlRQoaB5bENEi/oF0qCcw==",
-  "iv": "H608Y5FTVntgBvay",
-  "ciphertext": "k+5XAwWfJx50zttoUE/cc/mkWJl5vcGDT8ZBD7z4KRnFS+jl7D6Nt94TaRBavlj7n1oie6RF+ocU45vvzFYVsSUq5B81fVuib8kug1z2bZ+ogUoz+rSK8YR9ujnsBgpZN0SsjD15Zos0gOtcbwJB8xpH3yvGopOyERMxzWIN8zkbemOmzz73NbIHWja3BWTRpjEY1iAPHyiPrQE8OnB80Nllp40qY/aymypVcAAPrQeiVXeLB5L0bXn5kE+z9zkSVzA7R9m1QpiCfEa+dvMW0HMZRu2giLETN5bjDRwrKvRSHuh3P5pknEkuTzHPUrPbqmMrZAqt4lmHJdcsKiCshT9PjQte2LqBx65TmISexxNDKovlgQRFM+ynQ+DxT+1hrXSDFMgVBQ9l0BaBedTvnSIylTriT/O0DbRUzYeNjzwHc3Jcbg5Qdc50jlgNLK6dKz8Y7ybaUoIOjBM0pexicX8qqoc97gwInw8CaZiSxyX99FBcjmBcs2NiftsQtexXR5+tZSwioMmjyt2JedFFbJNZXyJAKGJRFVeUDsgf+eok7cLGEKMycSCAMv4IG1wO/aVJDOudC1Ev6yzccBIV6jfnwPHBDE1pz2m3+lgLAcekDVsAIo35N3pNVX4qbIgPXyOKTOUIOeYgf8ONqxW9pRqLYtkDV1BTCoFO8xKO5wRzlgd+MxfQXfsiHGtJ8Dgqe0oU02TeevjFnJ8wo0VoM33JlSyGVK3f4C3CsNbwoImYTrrAWQgQA2KB06wiu89Nq/iii0qY6dhiieeYgQEescXQzc1g81tPUfTPoC9lgNEY6rhJz9pNXzYMyu3ugXm9PPfxWblzHWtMqusPeUygOR7A0No3kM963mqSDu3yfpVyjZjsbhizQbjEsNplrHrsu14NMx4P26QEEoWNyqdKzWY0RyP6DwVYpzAo5FpvgxgiO2R0EBWyY9L1zag=",
-  "updatedAt": "2026-12-25T07:09:33.290Z"
+  "salt": "bEIA2s8KKU+jLTmfCGsQng==",
+  "iv": "QolE19Bbushla/oM",
+  "ciphertext": "P2FfBU4XCdvYnUqnFSksj3IJed3Z8T3qZhHTiMMTCz+X6qsk8FJvHNoZj7+62ontiFEVefKs+aZKjK+W3Y11CfAllIPtGqxGS9KN5d+eK4/d27tI944jfxlVT/IXiXoNknCMaiG8MOPXtGXv4s52iB027SfbPZgtXQZPVOmnCubLCh+x4lpVzrJ5yGrUOUufWo2IkzXJdhaKyHrX3VF2umYfvNWKrq0z331AlnIoUrefqdYVSEbZGi0HssVLUiwN1PxCtYJ6g+RME74yIVsbgIIpZfKi3xIKLTqAwA/zv3y39S+PZWaJP55qYBhmN3+JHYgGSUMtKrNQmTKCj6+HKQoLqqiAgyuldrU5kpLY0OLGMLpQUjWbekgCWr3Zwfi+u36fKoXSNHgRDNBMDo8eBv2i4wbYjAwBIlAgLIGIxfJH1g12xpZq0ZYpC3dakZeaRNqFTxUYfGhk+9cll678smpR02/Gl8qT+AYPqyOAIfdGtXimZ74+LG1Tw4so3m+pZR91ty8dJ5G2EbJaz6AyKT+Cl4Brlxkk2m4oh8n30WLyv1L2xJXSynZKVG2o/80qPsy/GGMAZpYVKlidpBD9f3O1dA+4CorDMjZ1CwvF2Ktu8RLVORlP+myJlBiAnMeKYcdJZM0zI7uOCKFv0gRMO+R+8p2MQkQVRotYygMj0/ABaDtot5yoM/JqOidCVIdPc0uSX/VgUJiSeyxycjxCsfLHNJvgu7XzS9p0b1TpmE39XnvJaHaZr+cj7eSTbXK4A/NtB60KX3iEoQt/rdvfWlPXaDOktYiTjnELVQAqnZzAT5Ws861zVTV/YW2FhB7dku6TJfWqk9XLsl81peL0onWPSPr+cRHaB0vCXqWAunvRhFKB1OHydydk0L2X6j/vfkOFj3VgMzlCN00mVIxukEOyTtqDFyXV1nAcFmd1daNHggyvYQIq0nmMCYfEkCMC9XvmLnJFHtU2LNyuRnjEY5oCYiwU4buGjD3XlnxP",
+  "updatedAt": "2027-01-01T10:23:25.815Z"
 };

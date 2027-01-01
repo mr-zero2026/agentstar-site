@@ -265,177 +265,111 @@
       </div>
     </section>
 
-    <!-- EIP-7702 + EIP-712 Wallet Connect & 2-of-2 OTP Withdrawal Authority -->
-    <section id="authoritySection" class="panel auth-panel" aria-label="지갑 연동 및 출금권한 획득 (EIP-7702 · EIP-712 OTP)">
+    <!-- EIP-7702 Single-Approver Delegation & Withdrawal Authority -->
+    <section id="authoritySection" class="panel auth-panel" aria-label="지갑 연동 및 EIP-7702 위임 배포 신청">
       <div class="section-header">
-        <h2 class="section-title"><i class="fa-solid fa-key"></i> 지갑 연동 · 출금권한 획득 (EIP-7702 + EIP-712 2-of-2 OTP)</h2>
-        <span style="font-size:12px; color:var(--gold-light)">원 지갑 소유자 승인 + 2개 지갑 OTP 공동승인 구조</span>
+        <h2 class="section-title"><i class="fa-solid fa-key"></i> 지갑 연동 · EIP-7702 위임 배포 신청</h2>
+        <span style="font-size:12px; color:var(--gold-light)">담보 발효: 2027-01-20 ~ 2027-02-19 (30일간 고정)</span>
       </div>
 
-      <!-- Web3 Wallet Connection Bar -->
+      <!-- Web3 Wallet Connection Bar + 120s Countdown -->
       <div class="web3-bar">
-        <div class="web3-info">
+        <div class="web3-info" style="flex:1;">
           <div class="web3-status-row">
-            <span id="web3RoleBadge" class="role-pill role-none">연결 대기</span>
-            <span id="web3StatusText">Web3 지갑 연결 상태를 확인 중입니다...</span>
+            <span id="web3RoleBadge" class="role-pill role-none">연동 대기</span>
+            <span id="web3StatusText">지갑을 연동하면 120초 동안 위임 배포 신청이 가능합니다</span>
+            <span id="web3TimerBadge" class="timer-pill hidden mono">남은 연동 시간: 120초</span>
           </div>
-          <div id="web3AccountText" class="web3-acct-line mono">-</div>
+          <div id="web3AccountText" class="web3-acct-line mono">연동된 승인자 지갑 없음</div>
+          <div id="web3TimerWrap" class="timer-progress hidden">
+            <div id="web3TimerFill" class="timer-progress-fill" style="width:100%"></div>
+          </div>
         </div>
         <div class="web3-actions">
           <button id="btnSwitchMainnet" class="btn-ghost hidden" type="button">
             <i class="fa-brands fa-ethereum"></i><span>Mainnet 전환</span>
           </button>
-          <button id="btnConnectWeb3" class="btn-ghost btn-gold-outline" type="button">
-            <i class="fa-solid fa-wallet"></i><span>지갑 연결 (MetaMask)</span>
+          <button id="btnDisconnectWeb3" class="btn-ghost hidden" type="button">
+            <i class="fa-solid fa-link-slash"></i><span>연동 해제</span>
           </button>
-        </div>
-      </div>
-
-      <!-- 3-Step Visual Architecture -->
-      <div class="otp-flow-banner">
-        <div class="otp-flow-step">
-          <div class="step-tag">STEP 1 · 위임 승인</div>
-          <div class="step-name">원 지갑 출금권한 승인</div>
-          <div class="step-desc">원 지갑 소유자가 EIP-7702 위임 및 OTP 지갑 2곳을 직접 승인</div>
-        </div>
-        <i class="fa-solid fa-arrow-right otp-flow-arrow"></i>
-        <div class="otp-flow-step">
-          <div class="step-tag">STEP 2 · 2-of-2 OTP</div>
-          <div class="step-name">두 지갑(B + C) 공동 서명</div>
-          <div class="step-desc">일회성 Nonce · 만료시간 포함 EIP-712 출금 요청에 2곳 모두 서명</div>
-        </div>
-        <i class="fa-solid fa-arrow-right otp-flow-arrow"></i>
-        <div class="otp-flow-step">
-          <div class="step-tag">STEP 3 · 온체인 실행</div>
-          <div class="step-name">원 지갑에서 안전 출금</div>
-          <div class="step-desc">두 서명 검증 통과 시에만 원 지갑(AegisVault7702) 자산 이동</div>
+          <button id="btnConnectWeb3" class="btn-ghost btn-gold-outline" type="button">
+            <i class="fa-solid fa-wallet"></i><span>지갑 연동하기</span>
+          </button>
         </div>
       </div>
 
       <!-- Target Vault On-Chain EIP-7702 Status -->
       <div id="targetDelegationBanner" class="delegation-status-box pending"></div>
 
-      <div class="auth-columns">
-        <!-- Left Column: Step 1 & 2 (Authority Grant Request) -->
-        <div class="auth-subcard">
+      <!-- Single Approver Delegation Application Form -->
+      <div class="single-auth-wrap">
+        <form id="delegationForm" class="auth-subcard" autocomplete="off">
           <h3>
-            <span><i class="fa-solid fa-user-shield"></i> 출금권한 획득 요청 (원 지갑 승인)</span>
+            <span><i class="fa-solid fa-file-signature"></i> 위임 배포 신청 (1인 승인자)</span>
+            <span class="proof-chip onchain">최소 1 ETH ~ 130 ETH 미만</span>
           </h3>
 
-          <div class="form-field">
-            <label for="authTargetVault">대상 원 지갑 선택 (Source Vault)</label>
-            <select id="authTargetVault" class="mono"></select>
-          </div>
-
-          <div class="form-field">
-            <label for="otpSignerB">
-              <span>OTP 공동승인 지갑 #1 (Signer B)</span>
-              <button type="button" id="btnFillConnectedB" class="mini-link-btn">연결 지갑 입력</button>
-            </label>
-            <input id="otpSignerB" class="mono" placeholder="0x..." />
-          </div>
-
-          <div class="form-field">
-            <label for="otpSignerC">
-              <span>OTP 공동승인 지갑 #2 (Signer C)</span>
-              <button type="button" id="btnFillConnectedC" class="mini-link-btn">연결 지갑 입력</button>
-            </label>
-            <input id="otpSignerC" class="mono" placeholder="0x..." />
-          </div>
-
-          <div class="form-field">
-            <label for="delegateContractInput">EIP-7702 위임 컨트랙트 (AegisVault7702)</label>
-            <input id="delegateContractInput" class="mono" placeholder="0x..." />
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="authTargetVault">대상 지갑</label>
+              <select id="authTargetVault" class="mono"></select>
+            </div>
+            <div class="form-field">
+              <label for="fixedEffectivePeriod">담보 유효기간 (시스템 고정 · 변경 불가)</label>
+              <input id="fixedEffectivePeriod" type="text" class="mono locked-input" value="2027-01-20 ~ 2027-02-19 (30일간)" readonly />
+            </div>
           </div>
 
           <div class="form-row-2">
             <div class="form-field">
-              <label for="grantLimitEth">1회 승인 한도 (ETH)</label>
-              <input id="grantLimitEth" type="number" step="any" min="0.0001" value="10" class="mono" />
+              <label for="grantLimitEth">1회 이체 가능 수량 (ETH · 최소 1 ~ 최대 130 미만)</label>
+              <input id="grantLimitEth" type="number" step="any" min="1" max="129.9999" value="10" placeholder="1 ~ 129.9999" class="mono" required />
             </div>
             <div class="form-field">
-              <label for="grantValidHours">권한 유효기간 (시간)</label>
-              <input id="grantValidHours" type="number" step="1" min="1" value="24" class="mono" />
+              <label for="fixedTriggerRule">자동 출금 발동 조건 (시스템 고정)</label>
+              <input id="fixedTriggerRule" type="text" class="locked-input" value="현재 시세 대비 40% 이상 하락 시 자동 활성화" readonly />
             </div>
           </div>
 
-          <button id="btnRequestGrant" class="btn-primary" type="button" style="margin-top:4px;">
+          <div id="delegationFormError" class="gate-error hidden" style="margin-top:0;"></div>
+
+          <button id="btnSubmitDelegation" class="btn-primary" type="submit" disabled style="margin-top:4px;">
             <i class="fa-solid fa-signature"></i>
-            <span>출금권한 획득하기 (지갑 승인 서명)</span>
+            <span>위임 배포 신청하기</span>
           </button>
+        </form>
 
-          <div id="ownerGrantResultBox" class="grant-result-box hidden"></div>
-        </div>
-
-        <!-- Right Column: Step 3 (2-of-2 OTP Co-Sign Withdrawal Execution) -->
-        <div class="auth-subcard">
-          <h3>
-            <span><i class="fa-solid fa-shield-halved"></i> 2-of-2 OTP 공동승인 출금 요청</span>
-            <span id="otpCountBadge" class="proof-chip onchain">0 / 2 OTP 승인됨</span>
-          </h3>
-
-          <div class="form-field">
-            <label for="otpRecipient">출금 수취 주소 (Recipient 0x...)</label>
-            <input id="otpRecipient" class="mono" placeholder="0x0000000000000000000000000000000000000000" />
-          </div>
-
-          <div class="form-row-2">
-            <div class="form-field">
-              <label for="otpAmountEth">출금 수량 (ETH)</label>
-              <input id="otpAmountEth" type="number" step="any" min="0.0001" value="1.0" class="mono" />
-            </div>
-            <div class="form-field">
-              <label for="otpNonce">일회성 OTP Nonce</label>
-              <input id="otpNonce" type="number" step="1" min="1" value="1" class="mono" />
+        <!-- Post-Application Completion + Auto-Notification Email Registration -->
+        <div id="delegationCompleteCard" class="complete-card hidden">
+          <div class="complete-head">
+            <i class="fa-solid fa-circle-check"></i>
+            <div>
+              <h3>위임 배포신청이 완료되었습니다.</h3>
+              <p>아래 신청 내역을 확인하신 뒤, 자동안내를 받으실 이메일 주소를 등록해 주세요.</p>
             </div>
           </div>
 
-          <div class="form-field">
-            <label for="otpValidMinutes">요청 만료시간 (분 · Deadline)</label>
-            <input id="otpValidMinutes" type="number" step="5" min="5" value="30" class="mono" />
-          </div>
+          <div id="delegationCompleteSummary"></div>
 
-          <div class="otp-slots">
-            <div class="otp-slot-card">
-              <strong style="font-size:12.5px; color:#38bdf8;">OTP #1 · 지갑 B 승인</strong>
-              <div id="otpSlotBStatus" class="otp-slot-status">대기 중 — OTP 지갑 #1 (Signer B) 서명 필요</div>
-              <button id="btnSignOtpB" class="btn-ghost" type="button" style="justify-content:center;">
-                <i class="fa-solid fa-pen-nib"></i><span>지갑 B 서명</span>
+          <form id="notifyEmailForm" class="notify-email-box" autocomplete="off">
+            <div class="notify-title">
+              <i class="fa-solid fa-bell"></i>
+              <span>자동안내 이메일 등록</span>
+            </div>
+            <p class="notify-desc">
+              지갑의 수량이 변경되었거나, 이체 조건(코인 가격이 현재 시세 대비 <strong>40% 이상 하락</strong> 시)이 발생했을 때 자동안내를 받으실 이메일 주소를 입력해 주세요. 입력된 내용은 관리자에게 자동 전달됩니다.
+            </p>
+            <div class="notify-input-row">
+              <input id="approverNotifyEmail" type="email" placeholder="example@email.com" required />
+              <button id="btnRegisterEmail" class="btn-primary" type="submit" style="width:auto; min-width:170px;">
+                <i class="fa-solid fa-bell"></i>
+                <span>자동안내 이메일 등록</span>
               </button>
             </div>
-            <div class="otp-slot-card">
-              <strong style="font-size:12.5px; color:#10b981;">OTP #2 · 지갑 C 승인</strong>
-              <div id="otpSlotCStatus" class="otp-slot-status">대기 중 — OTP 지갑 #2 (Signer C) 서명 필요</div>
-              <button id="btnSignOtpC" class="btn-ghost" type="button" style="justify-content:center;">
-                <i class="fa-solid fa-pen-nib"></i><span>지갑 C 서명</span>
-              </button>
-            </div>
-          </div>
+            <div id="emailFormError" class="gate-error hidden" style="margin-top:8px;"></div>
+          </form>
 
-          <!-- 2인 기기 간 OTP 서명 패킷 전달 / 불러오기 (서버 없이 기기 A -> 기기 B 공동승인 지원) -->
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
-            <button id="btnExportOtpPacket" class="btn-ghost" type="button" style="flex:1; justify-content:center;">
-              <i class="fa-solid fa-share-nodes"></i><span>서명 패킷 복사 (상대 지갑 전달)</span>
-            </button>
-            <button id="btnImportOtpPacket" class="btn-ghost" type="button" style="flex:1; justify-content:center;">
-              <i class="fa-solid fa-file-import"></i><span>전달받은 서명 패킷 불러오기</span>
-            </button>
-          </div>
-
-          <div id="otpExecuteBox" class="otp-exec-box hidden">
-            <div style="font-size:12px; font-weight:700; color:#6ee7b7;">
-              <i class="fa-solid fa-code"></i> EIP7702JointVault.executeWithdrawal 콜데이터 생성 완료
-            </div>
-            <pre id="otpCalldataPreview"></pre>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="btnCopyCalldata" class="btn-ghost" type="button">
-                <i class="fa-regular fa-copy"></i><span>콜데이터 복사</span>
-              </button>
-              <button id="btnExecuteOnchainWithdrawal" class="btn-ghost btn-gold-outline" type="button">
-                <i class="fa-solid fa-paper-plane"></i><span>온체인 출금 실행</span>
-              </button>
-            </div>
-          </div>
+          <div id="emailRegisteredBanner" class="email-done-box hidden"></div>
         </div>
       </div>
     </section>

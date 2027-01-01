@@ -297,7 +297,8 @@
     window.AgentStarDelegation.init(
       [wallet],
       activeDel ? [activeDel] : [],
-      showToast
+      showToast,
+      state.vault?.adminEmail || ''
     );
   }
 

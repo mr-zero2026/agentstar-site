@@ -173,6 +173,7 @@ async function main() {
       portalTitle: args.title || 'AgentStar Digital Asset Proof',
       ownerName: args.owner || 'AgentStar Verified Holder',
       ownerSubtitle: args.subtitle || 'Ethereum Mainnet Proof of Reserves',
+      adminEmail: args.adminEmail || '',
       statement:
         args.statement ||
         `본 포털은 ${walletCountText}에 보유된 실시간 온체인 자산 및 기간별 잔액 변동 추이를 투명하게 증명하기 위해 제공됩니다.`,
