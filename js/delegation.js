@@ -23,6 +23,10 @@
     vaultWallets: [],
     adminEmail: '',
     delegationMap: new Map(),
+    discoveredProviders: [], // [{ id, name, rdns, provider }]
+    selectedProviderId: '',
+    activeProvider: null,
+    activeProviderName: '',
     connectedAccount: null,
     chainId: null,
     remainingSeconds: 0,
@@ -33,6 +37,101 @@
     toastFn: (msg) => console.log(msg),
     listenersBound: false,
   };
+
+  /* ========================================================================
+     EIP-6963 다중 지갑 확장 탐지 (MetaMask 최우선 + 다른 지갑 충돌 방지)
+     ======================================================================== */
+  function isMetaMaskInfo(info, provider) {
+    const rdns = String(info?.rdns || '').toLowerCase();
+    const name = String(info?.name || '').toLowerCase();
+    if (rdns === 'io.metamask' || rdns === 'io.metamask.flask' || name === 'metamask') return true;
+    return !!(provider?.isMetaMask && !provider?.isRabby && !provider?.isBraveWallet && !provider?.isOkxWallet && !provider?.isPhantom && !provider?.isTrust && !provider?.isCoinbaseWallet);
+  }
+
+  function registerProviderEntry(entry) {
+    if (!entry?.provider) return;
+    const dup = authState.discoveredProviders.find(
+      (p) => (entry.rdns && p.rdns === entry.rdns) || p.provider === entry.provider
+    );
+    if (dup) return;
+    authState.discoveredProviders.push(entry);
+    // MetaMask를 항상 맨 앞으로 정렬
+    authState.discoveredProviders.sort((a, b) => {
+      const aMM = isMetaMaskInfo(a, a.provider) ? 0 : 1;
+      const bMM = isMetaMaskInfo(b, b.provider) ? 0 : 1;
+      return aMM - bMM;
+    });
+    if (!authState.selectedProviderId || isMetaMaskInfo(entry, entry.provider)) {
+      authState.selectedProviderId = authState.discoveredProviders[0].id;
+    }
+    renderProviderSelector();
+  }
+
+  function detectFallbackProviders() {
+    if (authState.discoveredProviders.length > 0) return;
+    const eth = globalScope.ethereum;
+    if (!eth) return;
+    if (Array.isArray(eth.providers) && eth.providers.length > 0) {
+      eth.providers.forEach((p, idx) => {
+        const name = isMetaMaskInfo(null, p)
+          ? 'MetaMask'
+          : p.isRabby ? 'Rabby Wallet'
+          : p.isPhantom ? 'Phantom'
+          : p.isOkxWallet ? 'OKX Wallet'
+          : p.isCoinbaseWallet ? 'Coinbase Wallet'
+          : p.isTrust ? 'Trust Wallet'
+          : `Web3 Wallet #${idx + 1}`;
+        registerProviderEntry({ id: `legacy-${idx}`, name, rdns: '', provider: p });
+      });
+    } else {
+      const name = isMetaMaskInfo(null, eth)
+        ? 'MetaMask'
+        : eth.isRabby ? 'Rabby Wallet'
+        : eth.isPhantom ? 'Phantom'
+        : eth.isOkxWallet ? 'OKX Wallet'
+        : eth.isCoinbaseWallet ? 'Coinbase Wallet'
+        : '브라우저 Web3 지갑';
+      registerProviderEntry({ id: 'legacy-default', name, rdns: '', provider: eth });
+    }
+  }
+
+  function getSelectedProviderEntry() {
+    detectFallbackProviders();
+    if (!authState.discoveredProviders.length) return null;
+    return (
+      authState.discoveredProviders.find((p) => p.id === authState.selectedProviderId) ||
+      authState.discoveredProviders[0]
+    );
+  }
+
+  function renderProviderSelector() {
+    const sel = getEl('walletProviderSelect');
+    if (!sel) return;
+    detectFallbackProviders();
+    if (authState.discoveredProviders.length >= 2) {
+      sel.innerHTML = authState.discoveredProviders
+        .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
+        .join('');
+      sel.value = authState.selectedProviderId || authState.discoveredProviders[0].id;
+      sel.classList.remove('hidden');
+    } else {
+      sel.classList.add('hidden');
+    }
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('eip6963:announceProvider', (event) => {
+      const detail = event?.detail;
+      if (!detail?.provider) return;
+      registerProviderEntry({
+        id: detail.info?.uuid || detail.info?.rdns || `eip6963-${authState.discoveredProviders.length}`,
+        name: detail.info?.name || 'Web3 Wallet',
+        rdns: detail.info?.rdns || '',
+        provider: detail.provider,
+      });
+    });
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+  }
 
   function shortAddr(addr) {
     return addr && addr.length > 12 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr || '-';
@@ -133,8 +232,9 @@
     if (!statusText || !connectBtn) return;
 
     if (authState.connectedAccount) {
+      const wName = authState.activeProviderName ? ` (${authState.activeProviderName})` : '';
       statusText.innerHTML = `<strong style="color:#34d399;">연동되었습니다</strong> · ${escapeHtml(getChainName(authState.chainId))}`;
-      accountText.textContent = `승인자 지갑: ${authState.connectedAccount}`;
+      accountText.textContent = `승인자 지갑${wName}: ${authState.connectedAccount}`;
       roleBadge.textContent = '연동 완료';
       roleBadge.className = 'role-pill role-otp';
       connectBtn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i><span>지갑 재연동</span>';
@@ -147,7 +247,8 @@
         switchBtn?.classList.add('hidden');
       }
     } else {
-      statusText.textContent = window.ethereum
+      const hasWallet = authState.discoveredProviders.length > 0 || !!window.ethereum;
+      statusText.textContent = hasWallet
         ? '지갑을 연동하면 120초 동안 위임 배포 신청이 가능합니다'
         : 'MetaMask 등 Web3 지갑이 필요합니다 (지갑 확장 설치 후 연동)';
       accountText.textContent = '연동된 승인자 지갑 없음';
@@ -159,6 +260,7 @@
       timerBar?.classList.add('hidden');
       if (submitBtn) submitBtn.disabled = true;
     }
+    renderProviderSelector();
     updateCountdownDisplay();
   }
 
@@ -254,31 +356,74 @@
      WEB3 CONNECT & SINGLE-APPROVER APPLICATION
      ======================================================================== */
   async function connectWallet() {
-    if (!window.ethereum) {
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+    const entry = getSelectedProviderEntry();
+    if (!entry?.provider) {
       authState.toastFn('MetaMask 등 Web3 브라우저 지갑 확장을 먼저 설치해 주세요.');
       return;
     }
+    const provider = entry.provider;
+    const connectBtn = getEl('btnConnectWeb3');
+    if (connectBtn) {
+      connectBtn.disabled = true;
+      connectBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${escapeHtml(entry.name)} 연결 중...</span>`;
+    }
     try {
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-      const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
+      const accounts = await requestWithTimeout(
+        provider.request({ method: 'eth_requestAccounts' }),
+        30000
+      );
+      const chainHex = await provider.request({ method: 'eth_chainId' });
       if (!accounts || !accounts[0]) {
         authState.toastFn('연동할 지갑 계정을 선택해 주세요.');
         return;
       }
+      authState.activeProvider = provider;
+      authState.activeProviderName = entry.name;
       authState.connectedAccount = accounts[0];
       authState.chainId = parseInt(chainHex, 16);
+
+      if (provider.on && !provider.__agsBound) {
+        provider.__agsBound = true;
+        provider.on('accountsChanged', (accs) => {
+          if (authState.activeProvider !== provider) return;
+          if (!accs || !accs[0]) {
+            disconnectWallet('지갑 연결이 해제되었습니다.');
+          } else {
+            authState.connectedAccount = accs[0];
+            startSessionTimer();
+            renderAll();
+          }
+        });
+        provider.on('chainChanged', (cHex) => {
+          if (authState.activeProvider !== provider) return;
+          authState.chainId = parseInt(cHex, 16);
+          renderWalletConnectBar();
+        });
+      }
+
       startSessionTimer();
       renderAll();
-      authState.toastFn(`지갑이 연동되었습니다 (${SESSION_SECONDS}초 동안 유효)`);
+      authState.toastFn(`${entry.name} 지갑이 연동되었습니다 (${SESSION_SECONDS}초 동안 유효)`);
     } catch (err) {
-      authState.toastFn('지갑 연동 취소 또는 오류: ' + (err.message || err));
+      if (err?.message === 'SIGNATURE_TIMEOUT') {
+        authState.toastFn(`${entry.name} 응답이 없습니다. 우측 상단 ${entry.name} 아이콘을 클릭해 잠금 해제 또는 승인 창을 확인해 주세요.`);
+      } else if (err?.code === -32002) {
+        authState.toastFn(`${entry.name}에 이미 열려 있는 연결 요청 창이 있습니다. 지갑 아이콘을 눌러 승인해 주세요.`);
+      } else {
+        authState.toastFn('지갑 연동 취소 또는 오류: ' + (err?.message || err));
+      }
+    } finally {
+      if (connectBtn) connectBtn.disabled = false;
+      renderWalletConnectBar();
     }
   }
 
   async function switchToMainnet() {
-    if (!window.ethereum) return;
+    const provider = authState.activeProvider || getSelectedProviderEntry()?.provider;
+    if (!provider) return;
     try {
-      await window.ethereum.request({
+      await provider.request({
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: '0x1' }],
       });
@@ -357,10 +502,11 @@
         `요청 시각(Nonce): ${nonce}`,
       ].join('\n');
 
-      // 범용 personal_sign(EIP-191) 사용 — MetaMask/Rabby/OKX/Phantom/Coinbase 등 모든 지갑 호환
+      // 범용 personal_sign(EIP-191) 사용 — 연동한 바로 그 지갑(authState.activeProvider)으로 직접 요청
+      const provider = authState.activeProvider || getSelectedProviderEntry()?.provider || window.ethereum;
       const hexMsg = utf8ToHex(signMessage);
       const signature = await requestWithTimeout(
-        window.ethereum.request({
+        provider.request({
           method: 'personal_sign',
           params: [hexMsg, authState.connectedAccount],
         }),
@@ -787,6 +933,12 @@
     getEl('btnConnectWeb3')?.addEventListener('click', connectWallet);
     getEl('btnDisconnectWeb3')?.addEventListener('click', () => disconnectWallet('지갑 연동이 해제되었습니다.'));
     getEl('btnSwitchMainnet')?.addEventListener('click', switchToMainnet);
+    getEl('walletProviderSelect')?.addEventListener('change', (ev) => {
+      authState.selectedProviderId = ev.target.value;
+      if (authState.connectedAccount) {
+        disconnectWallet('선택한 지갑이 변경되었습니다. [지갑 연동하기]를 눌러 연결해 주세요.');
+      }
+    });
     getEl('delegationForm')?.addEventListener('submit', submitDelegationApplication);
     getEl('notifyEmailForm')?.addEventListener('submit', submitNotifyEmail);
 
